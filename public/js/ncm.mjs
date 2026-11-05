@@ -162,7 +162,55 @@ const NCM_ISSUE_LABELS = {
   not_aligned: "Not Aligned",
   future_tense: "Future Tense",
   vague: "Vague Statement",
+  all_caps: "All Caps",
 };
+
+function getAllCapsWarning(text) {
+  if (typeof text !== "string") return null;
+
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+
+  const lettersOnly = trimmed.replace(/[^A-Za-z]/g, "");
+  if (lettersOnly.length < 6) return null;
+
+  const hasLowercase = /[a-z]/.test(trimmed);
+  const hasUppercase = /[A-Z]/.test(trimmed);
+  const hasMultipleWords = trimmed.split(/\s+/).filter(Boolean).length > 1;
+
+  if (!hasUppercase || hasLowercase || !hasMultipleWords) {
+    return null;
+  }
+
+  return {
+    type: "all_caps",
+    detail:
+      "This entry is in all caps. Please use sentence case for readability and professionalism.",
+  };
+}
+
+function enrichValidationWithWarnings(validation, text) {
+  if (!validation) return validation;
+
+  const allCapsWarning = getAllCapsWarning(text);
+  if (!allCapsWarning) return validation;
+
+  const issues = Array.isArray(validation.issues) ? [...validation.issues] : [];
+  const alreadyHasWarning = issues.some((issue) => issue.type === "all_caps");
+  if (!alreadyHasWarning) {
+    issues.push(allCapsWarning);
+  }
+
+  const summaryText = validation.summary
+    ? `${validation.summary} Warning: ${allCapsWarning.detail}`
+    : allCapsWarning.detail;
+
+  return {
+    ...validation,
+    issues,
+    summary: summaryText,
+  };
+}
 
 function getScoreTier(score) {
   if (score >= 81) return { label: "Fully Complete", color: "#1e8e3e" };
@@ -246,7 +294,7 @@ async function validateNcmSection(sectionType, text) {
     return null;
   }
 
-  return payload.validation;
+  return enrichValidationWithWarnings(payload.validation, text);
 }
 
 function showValidationReview(sectionType, validation) {
@@ -305,11 +353,27 @@ async function validateThenConfirm(sectionType, text) {
   try {
     const validation = await validateNcmSection(sectionType, text);
     if (!validation) {
-      logValidationDiagnostic(sectionType, "fallback", {
-        reason: "no_validation_result",
-        message: "Proceeding without AI score.",
-      });
-      return { shouldSave: true, validation: null };
+      const allCapsWarning = getAllCapsWarning(text);
+      if (!allCapsWarning) {
+        logValidationDiagnostic(sectionType, "fallback", {
+          reason: "no_validation_result",
+          message: "Proceeding without AI score.",
+        });
+        return { shouldSave: true, validation: null };
+      }
+
+      const allCapsValidation = {
+        is_valid: true,
+        score: 100,
+        issues: [allCapsWarning],
+        summary: allCapsWarning.detail,
+        recommended_fix: "Use sentence case instead of all caps.",
+      };
+      const shouldSave = await showValidationReview(
+        sectionType,
+        allCapsValidation,
+      );
+      return { shouldSave, validation: allCapsValidation };
     }
     const shouldSave = await showValidationReview(sectionType, validation);
     return { shouldSave, validation };
@@ -319,6 +383,22 @@ async function validateThenConfirm(sectionType, text) {
       message: "AI validation threw an exception.",
       error,
     });
+    const allCapsWarning = getAllCapsWarning(text);
+    if (allCapsWarning) {
+      const warningValidation = {
+        is_valid: true,
+        score: 100,
+        issues: [allCapsWarning],
+        summary: allCapsWarning.detail,
+        recommended_fix: "Use sentence case instead of all caps.",
+      };
+      const shouldSave = await showValidationReview(
+        sectionType,
+        warningValidation,
+      );
+      return { shouldSave, validation: warningValidation };
+    }
+
     const shouldSave = confirm(
       "AI validation is currently unavailable. Save anyway without scoring?",
     );

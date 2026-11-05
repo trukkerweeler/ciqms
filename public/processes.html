@@ -31,7 +31,9 @@
             <label for="NAME">Descr.</label>
             <input type="text" name="NAME" id="NAME" placeholder="Name">         
             <label for="EMPLOYEE_ID">Process Owner</label>
-            <input type="text" name="EMPLOYEE_ID" id="employee" placeholder="enter process owner">
+            <select name="EMPLOYEE_ID" id="employee" required>
+                <option value="">Select process owner</option>
+            </select>
             <input type="submit" value="Submit" id="processsave">
         </form>
         <button data-close-modal>Close</button>

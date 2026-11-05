@@ -189,8 +189,6 @@ export function createEscalationButton(
         currentUser,
       );
 
-      alert("Escalation email sent successfully!");
-
       if (onSuccess) {
         onSuccess();
       }

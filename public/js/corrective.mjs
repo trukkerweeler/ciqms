@@ -190,6 +190,7 @@ const ISSUE_LABELS = {
   not_root_cause: "Not Root Cause",
   symptom_not_cause: "Symptom, Not Cause",
   not_systemic: "Not Systemic",
+  all_caps: "All Caps",
 };
 
 function getScoreTier(score) {
@@ -197,6 +198,53 @@ function getScoreTier(score) {
   if (score >= 51) return { label: "Mostly Complete", color: "#f9ab00" };
   if (score >= 21) return { label: "Partial Evidence", color: "#e37400" };
   return { label: "No Objective Evidence", color: "#c5221f" };
+}
+
+function getAllCapsWarning(text) {
+  if (typeof text !== "string") return null;
+
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+
+  const lettersOnly = trimmed.replace(/[^A-Za-z]/g, "");
+  if (lettersOnly.length < 6) return null;
+
+  const hasLowercase = /[a-z]/.test(trimmed);
+  const hasUppercase = /[A-Z]/.test(trimmed);
+  const hasMultipleWords = trimmed.split(/\s+/).filter(Boolean).length > 1;
+
+  if (!hasUppercase || hasLowercase || !hasMultipleWords) {
+    return null;
+  }
+
+  return {
+    type: "all_caps",
+    detail:
+      "This entry is in all caps. Please use sentence case for readability and professionalism.",
+  };
+}
+
+function enrichValidationWithWarnings(validation, text) {
+  if (!validation) return validation;
+
+  const allCapsWarning = getAllCapsWarning(text);
+  if (!allCapsWarning) return validation;
+
+  const issues = Array.isArray(validation.issues) ? [...validation.issues] : [];
+  const alreadyHasWarning = issues.some((issue) => issue.type === "all_caps");
+  if (!alreadyHasWarning) {
+    issues.push(allCapsWarning);
+  }
+
+  const summaryText = validation.summary
+    ? `${validation.summary} Warning: ${allCapsWarning.detail}`
+    : allCapsWarning.detail;
+
+  return {
+    ...validation,
+    issues,
+    summary: summaryText,
+  };
 }
 
 async function validateCorrectiveSection(sectionType, text) {
@@ -208,7 +256,7 @@ async function validateCorrectiveSection(sectionType, text) {
     body: JSON.stringify({ sectionType, text }),
   });
 
-  return response.validation || null;
+  return enrichValidationWithWarnings(response.validation || null, text);
 }
 
 function showValidationReview(sectionType, validation) {
@@ -269,12 +317,44 @@ async function validateThenConfirm(sectionType, text) {
   try {
     const validation = await validateCorrectiveSection(sectionType, text);
     if (!validation) {
-      return { shouldSave: true, validation: null };
+      const allCapsWarning = getAllCapsWarning(text);
+      if (!allCapsWarning) {
+        return { shouldSave: true, validation: null };
+      }
+
+      const allCapsValidation = {
+        is_valid: true,
+        score: 100,
+        issues: [allCapsWarning],
+        summary: allCapsWarning.detail,
+        recommended_fix: "Use sentence case instead of all caps.",
+      };
+      const shouldSave = await showValidationReview(
+        sectionType,
+        allCapsValidation,
+      );
+      return { shouldSave, validation: allCapsValidation };
     }
     const shouldSave = await showValidationReview(sectionType, validation);
     return { shouldSave, validation };
   } catch (error) {
     console.error(`Validation failed for ${sectionType}:`, error);
+    const allCapsWarning = getAllCapsWarning(text);
+    if (allCapsWarning) {
+      const warningValidation = {
+        is_valid: true,
+        score: 100,
+        issues: [allCapsWarning],
+        summary: allCapsWarning.detail,
+        recommended_fix: "Use sentence case instead of all caps.",
+      };
+      const shouldSave = await showValidationReview(
+        sectionType,
+        warningValidation,
+      );
+      return { shouldSave, validation: warningValidation };
+    }
+
     const shouldSave = confirm(
       "AI validation is currently unavailable. Save anyway without scoring?",
     );

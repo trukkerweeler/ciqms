@@ -74,23 +74,15 @@
 
             <div class="form-group">
               <label for="PEOPLE_ID">Requestor</label>
-              <input
-                type="text"
-                id="PEOPLE_ID"
-                name="PEOPLE_ID"
-                list="requestorOptions"
-                placeholder="Enter requestor ID"
-              />
-              <datalist id="requestorOptions"></datalist>
+              <select id="PEOPLE_ID" name="PEOPLE_ID">
+                <option value="">Select requestor</option>
+              </select>
             </div>
 
             <div class="form-group">
               <label for="ASSIGNED_TO">Assignee</label>
               <select name="ASSIGNED_TO" id="ASSIGNED_TO">
                 <option value="" selected>Select assignee</option>
-                <option value="BOBBI">BOBBI</option>
-                <option value="CHARRISON">CHARRISON</option>
-                <option value="TKENT">TKENT</option>
               </select>
             </div>
 

@@ -212,6 +212,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       applyFilters();
     });
   }
+  await loadActivePeopleOptions();
   await loadNcmData();
   await loadSubjects(); // Load subjects for the dropdown
   await loadCauses(); // Load causes for the dropdown
@@ -219,17 +220,59 @@ document.addEventListener("DOMContentLoaded", async function () {
   await populateFilterDropdowns(); // Populate filter dropdowns
 });
 
-function setupEventListeners() {
-  const requestorOptions = document.getElementById("requestorOptions");
-  if (requestorOptions) {
-    Object.keys(users)
-      .filter((requestor) => requestor !== "DEFAULT" && requestor !== "QC")
-      .forEach((requestor) => {
-        const option = document.createElement("option");
-        option.value = requestor;
-        requestorOptions.appendChild(option);
-      });
+async function loadActivePeopleOptions() {
+  const assigneeSelect = document.getElementById("ASSIGNED_TO");
+  const requestorSelect = document.getElementById("PEOPLE_ID");
+
+  if (!assigneeSelect && !requestorSelect) {
+    return;
   }
+
+  try {
+    const response = await fetch(`${apiUrl}/person-jobs/people/active`);
+    if (!response.ok) {
+      throw new Error(`Failed to load active people: ${response.status}`);
+    }
+
+    const people = await response.json();
+
+    if (assigneeSelect) {
+      assigneeSelect.innerHTML = '<option value="">Select assignee</option>';
+      people.forEach((person) => {
+        const option = document.createElement("option");
+        option.value = person.PEOPLE_ID;
+        const fullName = [person.FIRST_NAME, person.LAST_NAME]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+        option.textContent = fullName
+          ? `${person.PEOPLE_ID} - ${fullName}`
+          : person.PEOPLE_ID;
+        assigneeSelect.appendChild(option);
+      });
+    }
+
+    if (requestorSelect) {
+      requestorSelect.innerHTML = '<option value="">Select requestor</option>';
+      people.forEach((person) => {
+        const option = document.createElement("option");
+        option.value = person.PEOPLE_ID;
+        const fullName = [person.FIRST_NAME, person.LAST_NAME]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+        option.textContent = fullName
+          ? `${person.PEOPLE_ID} - ${fullName}`
+          : person.PEOPLE_ID;
+        requestorSelect.appendChild(option);
+      });
+    }
+  } catch (error) {
+    console.error("Error loading active people for NCM form:", error);
+  }
+}
+
+function setupEventListeners() {
 
   // Add NCM button
   const addNcmBtn = document.getElementById("addNcmBtn");

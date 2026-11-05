@@ -74,9 +74,51 @@ getRecords();
 
 const modal = document.getElementById("dialogaddprocess");
 
+async function loadActivePeopleOptions() {
+  const employeeSelect = document.getElementById("employee");
+  if (!employeeSelect) return;
+
+  try {
+    const apiUrl = await getApiUrl();
+    const response = await fetch(`${apiUrl}/person-jobs/people/active`);
+    if (!response.ok) {
+      throw new Error(`Failed to load active people: ${response.status}`);
+    }
+
+    const people = await response.json();
+    const placeholder = employeeSelect.querySelector('option[value=""]');
+    employeeSelect.innerHTML = "";
+
+    if (placeholder) {
+      employeeSelect.appendChild(placeholder);
+    } else {
+      const defaultOption = document.createElement("option");
+      defaultOption.value = "";
+      defaultOption.textContent = "Select process owner";
+      employeeSelect.appendChild(defaultOption);
+    }
+
+    people.forEach((person) => {
+      const option = document.createElement("option");
+      option.value = person.PEOPLE_ID;
+      const fullName = [person.FIRST_NAME, person.LAST_NAME]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+      option.textContent = fullName
+        ? `${person.PEOPLE_ID} - ${fullName}`
+        : person.PEOPLE_ID;
+      employeeSelect.appendChild(option);
+    });
+  } catch (error) {
+    console.error("Error loading active people for process owner select:", error);
+  }
+}
+
 const btnaddaudit = document.querySelector("#btnaddprocess");
-btnaddaudit.addEventListener("click", (event) => {
+btnaddaudit.addEventListener("click", async (event) => {
   event.preventDefault();
+  await loadActivePeopleOptions();
   modal.showModal();
 });
 
