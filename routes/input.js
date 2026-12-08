@@ -1398,9 +1398,10 @@ router.get("/measurement-data/:iid", (req, res) => {
       }
 
       const iid = req.params.iid;
-      const query = `SELECT UNIT, VALUE FROM EIGHTYFIVETWELVE WHERE INPUT_ID = '${iid}' ORDER BY COLLECT_ID DESC LIMIT 4`;
+      const query =
+        "SELECT UNIT, VALUE FROM EIGHTYFIVETWELVE WHERE INPUT_ID = ?";
 
-      connection.query(query, (err, rows) => {
+      connection.query(query, [iid], (err, rows) => {
         try {
           if (connection && connection.end) connection.end();
         } catch {}
