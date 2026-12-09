@@ -198,6 +198,13 @@
   background: linear-gradient(135deg, #34495e 0%, #ecf0f1 100%);
 }
 
+.module-card.avery-labels::before {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+.module-card.avery-labels .module-icon {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
 .module-card.maintenance::before {
   background: linear-gradient(135deg, #2c3e50 0%, #f0f8ff 100%);
 }
