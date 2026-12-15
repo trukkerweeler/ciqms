@@ -1,0 +1,118 @@
+.chem-audit-form {
+  grid-template-columns: auto 120px auto 180px auto 190px auto;
+}
+
+.chem-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+.chem-summary-card {
+  background: #fff;
+  border: 1px solid #d5dce3;
+  border-left: 6px solid #607d8b;
+  border-radius: 6px;
+  padding: 0.8rem;
+}
+
+.chem-summary-card strong {
+  display: block;
+  font-size: 1.7rem;
+}
+
+.chem-summary-card.matched {
+  border-left-color: #2e7d32;
+}
+
+.chem-summary-card.missing {
+  border-left-color: #c62828;
+}
+
+.chem-summary-card.wrong-form {
+  border-left-color: #ef6c00;
+}
+
+.chem-audit-note {
+  margin-bottom: 0;
+  padding: 0.65rem;
+  background: #fff8e1;
+  border: 1px solid #e6d188;
+  border-radius: 4px;
+}
+
+.chem-table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.chem-secondary-button {
+  padding: 0.4rem 0.65rem;
+  background: #fff;
+  color: #1e5a88;
+  border: 1px solid #1e5a88;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#audit-table {
+  width: 100%;
+  min-width: 1450px;
+  border-collapse: collapse;
+}
+
+#audit-table th,
+#audit-table td {
+  padding: 0.4rem;
+  border-bottom: 1px solid #e6ebf0;
+  text-align: left;
+  vertical-align: top;
+}
+
+#audit-table thead th {
+  background: #edf4fb;
+  border-top: 1px solid #d5dce3;
+}
+
+.audit-status {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.audit-status.matched {
+  color: #1b5e20;
+  background: #e8f5e9;
+}
+
+.audit-status.missing {
+  color: #b71c1c;
+  background: #ffebee;
+}
+
+.audit-status.wrong-form {
+  color: #9a4600;
+  background: #fff3e0;
+}
+
+.audit-empty {
+  padding: 1rem !important;
+  text-align: center !important;
+  color: #52606d;
+}
+
+@media (max-width: 900px) {
+  .chem-audit-form {
+    grid-template-columns: 1fr;
+  }
+
+  .chem-summary-grid {
+    grid-template-columns: repeat(2, minmax(120px, 1fr));
+  }
+}

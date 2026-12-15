@@ -374,6 +374,30 @@ function getDefaultScanFilePath() {
   );
 }
 
+function normalizeQueueSourceKey(value = "") {
+  return String(value || "")
+    .replace(/\//g, "\\")
+    .trim()
+    .toLowerCase();
+}
+
+function queueEntryMatchesSource(entry, payload) {
+  const entryPdfPath = normalizeQueueSourceKey(entry.pdfPath);
+  const payloadPdfPath = normalizeQueueSourceKey(payload.pdfPath);
+  if (entryPdfPath && payloadPdfPath) {
+    return entryPdfPath === payloadPdfPath;
+  }
+
+  const entryNames = new Set(
+    [entry.originalFile, entry.sourceName]
+      .map(normalizeQueueSourceKey)
+      .filter(Boolean),
+  );
+  return [payload.originalFile, payload.sourceName]
+    .map(normalizeQueueSourceKey)
+    .some((name) => entryNames.has(name));
+}
+
 function isDirectFileEntry(entry) {
   const code = String(entry?.qrData || "")
     .trim()
@@ -855,16 +879,11 @@ router.post("/process", (req, res) => {
                     .filter(Boolean);
 
                   const filteredLines = lines.filter((entry) => {
-                    const entrySourceName =
-                      entry.originalFile ||
-                      entry.sourceName ||
-                      entry.pdfPath ||
-                      "";
-                    const entryPdfPath = entry.pdfPath || "";
-                    const matches =
-                      (entrySourceName && entrySourceName === sourceName) ||
-                      (entryPdfPath && entryPdfPath === sourcePath) ||
-                      (entry.qrData && entry.qrData === payload.qrData);
+                    const matches = queueEntryMatchesSource(entry, {
+                      originalFile: payload.originalFile,
+                      sourceName,
+                      pdfPath: sourcePath,
+                    });
                     if (matches) removedFromJsonl = true;
                     return !matches;
                   });

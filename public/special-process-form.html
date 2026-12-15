@@ -46,6 +46,16 @@
                 <label for="partNumber">Part Number</label>
                 <input id="partNumber" name="partNumber" required />
               </div>
+              <div class="field" id="erpOperationField" hidden>
+                <label for="erpOperation">ERP Operation</label>
+                <select id="erpOperation" name="erpOperation" style="width: 100%">
+                  <option value="">Search the work order first</option>
+                </select>
+                <small
+                  >The selected ERP operation and sequence link this record to
+                  the Chem Audit.</small
+                >
+              </div>
               <input type="hidden" id="processType" name="processType" />
               <input type="hidden" id="formInstanceId" name="formInstanceId" />
               <input

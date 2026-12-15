@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Audit completed Type II chem-film operations against saved special-process records."
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/operation-jobs-report.css" />
+    <link rel="stylesheet" href="/css/chem-audit.css" />
+    <link rel="icon" href="images/ci-logo.png" />
+    <title>Chem Process Record Audit</title>
+  </head>
+  <body>
+    <header id="header"></header>
+
+    <main class="ops-report-main">
+      <section class="ops-report-panel">
+        <h1>Chem Process Record Audit</h1>
+        <p class="ops-report-subtitle">
+          Completed chem-film and passivation operations compared with saved
+          special-process records.
+        </p>
+
+        <form id="audit-form" class="ops-report-form chem-audit-form">
+          <label for="year-input">Year</label>
+          <select id="year-input" name="year" required></select>
+
+          <label for="month-input">Month</label>
+          <select id="month-input" name="month" required></select>
+
+          <label for="status-filter">Show</label>
+          <select id="status-filter" name="status">
+            <option value="all">All operations</option>
+            <option value="exceptions">Exceptions only</option>
+            <option value="MATCHED">Matched</option>
+            <option value="MISSING">Missing</option>
+            <option value="WRONG_FORM">Wrong Form</option>
+          </select>
+
+          <button id="run-btn" type="submit">Run Audit</button>
+        </form>
+
+        <div id="status" class="ops-report-status" aria-live="polite"></div>
+      </section>
+
+      <section id="summary-section" class="chem-summary-grid" hidden></section>
+
+      <section id="criteria-section" class="ops-section" hidden>
+        <h2>Audit Criteria</h2>
+        <div id="criteria"></div>
+        <p class="chem-audit-note">
+          New records match the exact ERP operation and sequence. Older records
+          remain visible as legacy work-order matches until they are reopened
+          and linked to an ERP operation.
+        </p>
+      </section>
+
+      <section id="rows-section" class="ops-section" hidden>
+        <div class="chem-table-heading">
+          <h2>Audited Operations</h2>
+          <button id="export-btn" class="chem-secondary-button" type="button">
+            Export CSV
+          </button>
+        </div>
+        <div class="ops-table-wrap">
+          <table id="audit-table">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Completed</th>
+                <th>Work Order</th>
+                <th>Seq</th>
+                <th>Operation</th>
+                <th>Specification</th>
+                <th>Part</th>
+                <th>Qty</th>
+                <th>Expected Form</th>
+                <th>Found Form</th>
+                <th>Match</th>
+                <th>Process Date</th>
+                <th>Saved By</th>
+                <th>Record</th>
+              </tr>
+            </thead>
+            <tbody id="audit-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer id="footer"></footer>
+    <script type="module" src="/js/chem-audit.mjs"></script>
+  </body>
+</html>

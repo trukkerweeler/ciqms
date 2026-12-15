@@ -26,6 +26,16 @@ const formInstanceInput = document.getElementById("formInstanceId");
 const partDescriptionInput = document.getElementById("partDescription");
 const technicianSelect = document.getElementById("technician");
 const processDateInput = document.getElementById("processDate");
+const erpOperationField = document.getElementById("erpOperationField");
+const erpOperationInput = document.getElementById("erpOperation");
+const requiredOperationByDefinition = {
+  "9440-01": "PASSM2",
+  "9450-11": "FT1C1A",
+  "9450-13c": "FT1C3",
+  "9450-17": "FT1C3A",
+  "9450-21": "FT2C1A",
+  "9450-23": "FT2C3",
+};
 let resolvedUserName = "";
 
 function collectStepValues(definition) {
@@ -160,6 +170,23 @@ async function loadSavedIfRequested(definition) {
     if (formInstanceInput) {
       formInstanceInput.value = header.FORM_INSTANCE_ID || instanceId;
     }
+    if (
+      erpOperationInput &&
+      header.ERP_OPERATION_CODE &&
+      header.ERP_OPERATION_SEQ
+    ) {
+      const savedValue = `${header.ERP_OPERATION_CODE}|${header.ERP_OPERATION_SEQ}`;
+      let option = Array.from(erpOperationInput.options).find(
+        (item) => item.value === savedValue,
+      );
+      if (!option) {
+        option = document.createElement("option");
+        option.value = savedValue;
+        option.textContent = `${header.ERP_OPERATION_CODE} - Sequence ${header.ERP_OPERATION_SEQ}`;
+        erpOperationInput.appendChild(option);
+      }
+      erpOperationInput.value = savedValue;
+    }
 
     hydrateStepValues(data.stepValues || []);
     syncOptionalBlockRequirements();
@@ -172,6 +199,16 @@ function todayIsoDate() {
   const now = new Date();
   const pad2 = (value) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
+
+function parseWorkOrder(value) {
+  const text = String(value || "").trim();
+  const separatorIndex = text.lastIndexOf("-");
+  if (separatorIndex <= 0) return { job: text, suffix: "000" };
+  return {
+    job: text.slice(0, separatorIndex).trim(),
+    suffix: text.slice(separatorIndex + 1).trim().padStart(3, "0"),
+  };
 }
 
 async function populateUserDefaults() {
@@ -216,6 +253,11 @@ if (!form) {
   if (processTypeInput) {
     processTypeInput.value =
       form.kind === "chem-film" ? "chem-film" : "passivation";
+  }
+  const requiredOperation = requiredOperationByDefinition[form.definitionId];
+  if (requiredOperation && erpOperationField && erpOperationInput) {
+    erpOperationField.hidden = false;
+    erpOperationInput.required = true;
   }
 
   const processSection = document.querySelector(".section-box");
@@ -401,6 +443,9 @@ if (!form) {
       const definition = specialProcessFormDefinitions[form.definitionId];
       const data = new FormData(formEl);
       const values = Object.fromEntries(data.entries());
+      const [erpOperationCode = "", erpOperationSeq = ""] = String(
+        values.erpOperation || "",
+      ).split("|");
       const payload = {
         formDefinitionId: form.definitionId,
         formInstanceId: values.formInstanceId || "",
@@ -417,6 +462,8 @@ if (!form) {
         createdBy: technicianSelect?.value || resolvedUserName || "",
         technician: technicianSelect?.value || "",
         processDate: processDateInput?.value || "",
+        erpOperationCode,
+        erpOperationSeq,
         stepValues: collectStepValues(definition),
       };
 
@@ -449,6 +496,11 @@ if (!form) {
         }
         if (processDateInput) {
           processDateInput.value = todayIsoDate();
+        }
+        if (erpOperationInput) {
+          erpOperationInput.value = "";
+          erpOperationInput.innerHTML =
+            '<option value="">Search the work order first</option>';
         }
         if (processTypeInput) {
           processTypeInput.value =
@@ -510,6 +562,59 @@ if (woLookupBtn) {
         partInput && (partInput.value = data.part || "");
         if (partDescriptionInput) {
           partDescriptionInput.value = data.description || "";
+        }
+        const requiredOperation =
+          requiredOperationByDefinition[form?.definitionId];
+        if (requiredOperation && erpOperationInput) {
+          const parsedWorkOrder = parseWorkOrder(raw);
+          const detailResponse = await fetch(
+            `${apiUrl}/processcert/processcert-detail?${new window.URLSearchParams({
+              job: parsedWorkOrder.job,
+              suffix: parsedWorkOrder.suffix,
+            }).toString()}`,
+          );
+          const detail = await detailResponse.json();
+          if (!detailResponse.ok || !detail.success) {
+            throw new Error(detail.error || "Failed to load ERP operations");
+          }
+          const operationOptions = Array.from(
+            new Map(
+              (detail.operations || [])
+                .filter(
+                  (operation) =>
+                    String(operation.operation || "").trim().toUpperCase() ===
+                    requiredOperation,
+                )
+                .map((operation) => {
+                  const sequence = String(operation.seq || "").trim();
+                  return [
+                    `${requiredOperation}|${sequence}`,
+                    {
+                      code: requiredOperation,
+                      sequence,
+                    },
+                  ];
+                }),
+            ).values(),
+          ).filter((operation) => operation.sequence);
+
+          erpOperationInput.innerHTML =
+            operationOptions.length === 1
+              ? ""
+              : '<option value="">Select an ERP operation</option>';
+          for (const operation of operationOptions) {
+            const option = document.createElement("option");
+            option.value = `${operation.code}|${operation.sequence}`;
+            option.textContent = `${operation.code} - Sequence ${operation.sequence}`;
+            erpOperationInput.appendChild(option);
+          }
+          if (operationOptions.length === 1) {
+            erpOperationInput.value = `${operationOptions[0].code}|${operationOptions[0].sequence}`;
+          }
+          if (operationOptions.length === 0) {
+            erpOperationInput.innerHTML =
+              '<option value="">No matching ERP operation found</option>';
+          }
         }
       }
     } catch (err) {

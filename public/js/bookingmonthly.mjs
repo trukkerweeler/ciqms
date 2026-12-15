@@ -421,8 +421,18 @@ window.addEventListener("DOMContentLoaded", () => {
 
   // Initial load for current month and year
   const today = new Date();
+  const currentYear = today.getFullYear();
   currentMonth = today.getMonth() + 1;
-  yearPicker.value = today.getFullYear();
-  loadAndRenderTrendChart(today.getFullYear()).catch(console.error);
-  fetchBookingDetails(today.getFullYear(), currentMonth);
+  const currentYearOption = [...yearPicker.options].some(
+    (option) => option.value === String(currentYear)
+  );
+  if (!currentYearOption) {
+    const option = document.createElement("option");
+    option.value = String(currentYear);
+    option.textContent = String(currentYear);
+    yearPicker.add(option);
+  }
+  yearPicker.value = String(currentYear);
+  loadAndRenderTrendChart(currentYear).catch(console.error);
+  fetchBookingDetails(currentYear, currentMonth);
 });

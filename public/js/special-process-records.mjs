@@ -9,7 +9,7 @@ function escapeHtml(value) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/\"/g, "&quot;")
+    .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
 
@@ -54,7 +54,7 @@ function renderRows(records) {
 
   if (!Array.isArray(records) || records.length === 0) {
     recordsBody.innerHTML =
-      '<tr><td colspan="9" class="empty">No records found.</td></tr>';
+      '<tr><td colspan="10" class="empty">No records found.</td></tr>';
     return;
   }
 
@@ -70,6 +70,7 @@ function renderRows(records) {
           <td>${escapeHtml(formatDateTime(row.UPDATED_AT))}</td>
           <td>${escapeHtml(formatWorkOrder(row))}</td>
           <td>${processPill(row.PROCESS_TYPE)}</td>
+          <td>${escapeHtml(row.ERP_OPERATION_CODE && row.ERP_OPERATION_SEQ ? `${row.ERP_OPERATION_CODE} / ${row.ERP_OPERATION_SEQ}` : "Legacy")}</td>
           <td>${escapeHtml(row.FORM_LABEL || row.FORM_DEFINITION_ID || "-")}</td>
           <td>${escapeHtml(row.PART_NUMBER || "-")}</td>
           <td>${escapeHtml(String(row.QTY_ACCEPTED ?? 0))}/${escapeHtml(String(row.QTY_REJECTED ?? 0))}</td>
@@ -86,7 +87,7 @@ async function loadRecords() {
   if (!recordsBody) return;
 
   recordsBody.innerHTML =
-    '<tr><td colspan="9" class="empty">Loading records...</td></tr>';
+    '<tr><td colspan="10" class="empty">Loading records...</td></tr>';
 
   try {
     const apiUrl = await getApiUrl();
@@ -101,7 +102,7 @@ async function loadRecords() {
 
     renderRows(payload.records || []);
   } catch (error) {
-    recordsBody.innerHTML = `<tr><td colspan="9" class="empty">${escapeHtml(error.message || "Failed to load records")}</td></tr>`;
+    recordsBody.innerHTML = `<tr><td colspan="10" class="empty">${escapeHtml(error.message || "Failed to load records")}</td></tr>`;
   }
 }
 

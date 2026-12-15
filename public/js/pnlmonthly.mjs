@@ -39,8 +39,15 @@ window.addEventListener("DOMContentLoaded", async () => {
   let glEntries = []; // Store entries in memory
   let currentMonth = new Date().getMonth() + 1; // Track selected month
   const today = new Date();
-  const defaultYear =
-    today.getMonth() === 0 ? today.getFullYear() - 1 : today.getFullYear();
+  const defaultYear = today.getFullYear();
+  const firstAvailableYear = 2020;
+
+  for (let year = defaultYear; year >= firstAvailableYear; year--) {
+    const option = document.createElement("option");
+    option.value = String(year);
+    option.textContent = String(year);
+    yearPicker.appendChild(option);
+  }
 
   // Load trend chart when year changes
   yearPicker.addEventListener("change", async () => {

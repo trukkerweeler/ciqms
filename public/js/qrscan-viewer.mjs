@@ -455,6 +455,10 @@ function renderCurrentEntry() {
           warnings.push(
             `The PDF was NOT copied to the filing location${payload.fileCopyError ? `: ${payload.fileCopyError}` : "."}`,
           );
+        } else if (!payload.removedFromJsonl) {
+          warnings.push(
+            `The PDF was copied, but the matching QR queue entry was not removed${payload.sourceDeleteError ? `: ${payload.sourceDeleteError}` : "."}`,
+          );
         } else if (!payload.sourceDeleted) {
           warnings.push(
             `The PDF was filed, but the original is still in TKSCANS${payload.sourceDeleteError ? `: ${payload.sourceDeleteError}` : "."}`,
@@ -462,10 +466,8 @@ function renderCurrentEntry() {
         }
 
         const finishMessage = hasMeasurementValues
-          ? "Saved and filed: measurement recorded, disposition applied, and queue item removed."
-          : payload.copiedFile
-            ? "Saved and filed: removed from queue and copied successfully."
-            : "Saved and filed: removed from queue.";
+          ? "Disposition and measurement saved."
+          : "Disposition saved.";
         statusMessage.textContent = finishMessage;
         if (measurementStatus) {
           measurementStatus.textContent = hasMeasurementValues

@@ -78,19 +78,42 @@ async function saveRecord(connection, payload, req) {
   const localNow = toLocalMySqlDateTime();
   const processDate =
     normalizeProcessDate(payload.processDate) || localNow.slice(0, 10);
+  const erpOperationCode = String(payload.erpOperationCode || "")
+    .trim()
+    .toUpperCase();
+  const erpOperationSeq = String(payload.erpOperationSeq || "").trim();
   let formInstanceId = String(payload.formInstanceId || "").trim();
-  let existing = [];
+  let existing;
 
   if (!formInstanceId) {
-    existing = await query(
-      connection,
-      `SELECT FORM_RECORD_ID, FORM_INSTANCE_ID
-       FROM SPECIAL_PROCESS_FORM
-       WHERE WORK_ORDER_JOB = ? AND WORK_ORDER_SUFFIX = ? AND PROCESS_TYPE = ?
-       ORDER BY UPDATED_AT DESC, FORM_RECORD_ID DESC
-       LIMIT 1`,
-      [workOrder.job, workOrder.suffix, processType],
-    );
+    if (erpOperationCode && erpOperationSeq) {
+      existing = await query(
+        connection,
+        `SELECT FORM_RECORD_ID, FORM_INSTANCE_ID
+         FROM SPECIAL_PROCESS_FORM
+         WHERE WORK_ORDER_JOB = ? AND WORK_ORDER_SUFFIX = ?
+           AND ERP_OPERATION_CODE = ? AND ERP_OPERATION_SEQ = ?
+         ORDER BY UPDATED_AT DESC, FORM_RECORD_ID DESC
+         LIMIT 1`,
+        [
+          workOrder.job,
+          workOrder.suffix,
+          erpOperationCode,
+          erpOperationSeq,
+        ],
+      );
+    } else {
+      existing = await query(
+        connection,
+        `SELECT FORM_RECORD_ID, FORM_INSTANCE_ID
+         FROM SPECIAL_PROCESS_FORM
+         WHERE WORK_ORDER_JOB = ? AND WORK_ORDER_SUFFIX = ? AND PROCESS_TYPE = ?
+           AND ERP_OPERATION_CODE IS NULL AND ERP_OPERATION_SEQ IS NULL
+         ORDER BY UPDATED_AT DESC, FORM_RECORD_ID DESC
+         LIMIT 1`,
+        [workOrder.job, workOrder.suffix, processType],
+      );
+    }
 
     if (existing.length > 0) {
       formInstanceId = existing[0].FORM_INSTANCE_ID;
@@ -115,7 +138,7 @@ async function saveRecord(connection, payload, req) {
            WORK_ORDER_RAW = ?, WORK_ORDER_JOB = ?, WORK_ORDER_SUFFIX = ?,
            PART_NUMBER = ?, PART_DESCRIPTION = ?,
            QTY_ACCEPTED = ?, QTY_REJECTED = ?, NOTES = ?, PROCESS_TYPE = ?,
-           PROCESS_DATE = ?,
+           PROCESS_DATE = ?, ERP_OPERATION_CODE = ?, ERP_OPERATION_SEQ = ?,
            STATUS = 'SAVED', UPDATED_BY = ?, UPDATED_AT = ?
        WHERE FORM_RECORD_ID = ?`,
       [
@@ -133,6 +156,8 @@ async function saveRecord(connection, payload, req) {
         payload.notes || null,
         processType,
         processDate,
+        erpOperationCode || null,
+        erpOperationSeq || null,
         actor,
         localNow,
         formRecordId,
@@ -145,9 +170,10 @@ async function saveRecord(connection, payload, req) {
          FORM_DEFINITION_ID, FORM_INSTANCE_ID, SERIES, SEQUENCE_CODE, FORM_LABEL,
          WORK_ORDER_RAW, WORK_ORDER_JOB, WORK_ORDER_SUFFIX,
          PART_NUMBER, PART_DESCRIPTION,
-         QTY_ACCEPTED, QTY_REJECTED, NOTES, PROCESS_TYPE, PROCESS_DATE, STATUS,
+         QTY_ACCEPTED, QTY_REJECTED, NOTES, PROCESS_TYPE, PROCESS_DATE,
+         ERP_OPERATION_CODE, ERP_OPERATION_SEQ, STATUS,
          CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SAVED', ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SAVED', ?, ?, ?, ?)`,
       [
         payload.formDefinitionId,
         formInstanceId,
@@ -164,6 +190,8 @@ async function saveRecord(connection, payload, req) {
         payload.notes || null,
         processType,
         processDate,
+        erpOperationCode || null,
+        erpOperationSeq || null,
         actor,
         localNow,
         actor,
@@ -236,6 +264,37 @@ async function handleSave(req, res) {
       .json({ error: "formDefinitionId and workOrderRaw are required" });
   }
 
+  const erpOperationCode = String(payload.erpOperationCode || "").trim();
+  const erpOperationSeq = String(payload.erpOperationSeq || "").trim();
+  if (Boolean(erpOperationCode) !== Boolean(erpOperationSeq)) {
+    return res.status(400).json({
+      error: "erpOperationCode and erpOperationSeq must be provided together",
+    });
+  }
+
+  const requiredOperationByForm = {
+    "9440-01": "PASSM2",
+    "9450-11": "FT1C1A",
+    "9450-13c": "FT1C3",
+    "9450-17": "FT1C3A",
+    "9450-21": "FT2C1A",
+    "9450-23": "FT2C3",
+  };
+  const requiredOperation = requiredOperationByForm[payload.formDefinitionId];
+  if (requiredOperation && !erpOperationCode) {
+    return res.status(400).json({
+      error: `Select the ${requiredOperation} ERP operation for this work order`,
+    });
+  }
+  if (
+    requiredOperation &&
+    erpOperationCode.toUpperCase() !== requiredOperation
+  ) {
+    return res.status(400).json({
+      error: `This form requires ERP operation ${requiredOperation}`,
+    });
+  }
+
   const qtyAccepted = Number(payload.qtyAccepted || 0);
   const qtyRejected = Number(payload.qtyRejected || 0);
   if (
@@ -300,6 +359,8 @@ router.get("/", async (req, res) => {
            QTY_ACCEPTED,
            QTY_REJECTED,
            PROCESS_DATE,
+           ERP_OPERATION_CODE,
+           ERP_OPERATION_SEQ,
            STATUS,
            CREATED_BY,
            CREATED_AT,
