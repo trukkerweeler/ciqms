@@ -495,16 +495,26 @@ Return ONLY valid JSON in the schema below.
   4. Specificity
     - Should include responsible role/person, timing/date (actual or target), and affected quantity/units where applicable.
 
-  5. Traceability
+  5. USE-AS-IS Authorization Requirement (Critical)
+    - When the disposition is USE-AS-IS or UAI, the text MUST specifically identify the named person who authorized it.
+    - A generic reference to "customer," "engineering," "quality," or another organization/role does not identify the authorizing person.
+    - The person should be identified together with the authorization source/date or equivalent traceable evidence.
+    - These are acceptable: "Craig authorized UAI by email of Dec 16, 2026" and "UAI authorized by customer email from Bob Cratchett dated Dec. 25, 2026, which is on file."
+    - This is not acceptable: "The FAIR package shall be submitted USE-AS-IS with the available objective evidence of traceability. Customer review and acceptance of the available traceability documentation is required prior to FAIR approval."
+    - The latter is unacceptable because it does not identify the person authorizing the USE-AS-IS disposition.
+    - If USE-AS-IS/UAI is selected and a named authorizing person is not specifically identified, set is_valid to false, report a missing_evidence issue, and cap the total score at 48. This deduction must be applied regardless of strengths elsewhere in the text.
+
+  6. Traceability
    - Must reference part/lot/PO/work order or other records where available.
 
-  6. Alignment
+  7. Alignment
     - Disposition must be appropriate to the described nonconformance and not contradictory.
 
   ---
 
   ### SCORING GUIDANCE (0-100)
 
+  - For USE-AS-IS/UAI without a specifically named authorizing person: maximum score 48, and is_valid must be false.
   - 0-30: No clear disposition type, or contradictory/unclear decision.
   - 31-60: Disposition type present but missing key control details (owner/date/scope/traceability).
   - 61-80: Clear disposition type with mostly complete planned/completed details; minor gaps.
