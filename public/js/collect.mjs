@@ -95,6 +95,7 @@ function renderCharacteristics(characteristics, hasPlan, isClosed) {
             <th>Units</th>
             <th>Planned Sample</th>
             <th>Sample Size</th>
+            <th>Tool ID</th>
             <th>Results</th>
           </tr>
         </thead>
@@ -117,6 +118,15 @@ function renderCharacteristics(characteristics, hasPlan, isClosed) {
                       min="0"
                       step="1"
                       value="${escapeHtml(characteristic.SAMPLE_SIZE ?? characteristic.PLANNED_SAMPLE_SIZE ?? "")}"
+                      ${isClosed ? "disabled" : ""}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      class="collection-tool-id"
+                      type="text"
+                      maxlength="16"
+                      value="${escapeHtml(characteristic.DEVICE_ID ?? characteristic.PLANNED_DEVICE_ID ?? "")}"
                       ${isClosed ? "disabled" : ""}
                     />
                   </td>
@@ -185,6 +195,7 @@ async function saveCurrentResults() {
   const results = rows.map((row) => ({
     CHAR_NUMBER: row.dataset.charNumber,
     SAMPLE_SIZE: row.querySelector(".collection-sample-size").value,
+    DEVICE_ID: row.querySelector(".collection-tool-id").value.trim(),
     RESULT: row.querySelector(".collection-result").value.trim(),
   }));
   const apiUrl = await getApiUrl();

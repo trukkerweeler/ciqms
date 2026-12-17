@@ -339,7 +339,9 @@ router.get("/prod-plan-data/:collectId/details", (req, res) => {
                 pc.UNITS,
                 pc.SIGNIFICAT_DIGITS,
                 pic.SAMPLE_SIZE AS PLANNED_SAMPLE_SIZE,
+                pic.DEVICE_ID AS PLANNED_DEVICE_ID,
                 result.SAMPLE_SIZE,
+                result.DEVICE_ID,
                 result.RESULT,
                 result.MODIFIED_BY,
                 result.MODIFIED_DATE
@@ -452,6 +454,7 @@ router.put("/prod-plan-data/:collectId/results", (req, res) => {
           for (const row of results) {
             const charNumber = String(row.CHAR_NUMBER || "").trim();
             const result = String(row.RESULT || "").trim();
+            const deviceId = String(row.DEVICE_ID || "").trim();
             const sampleSize =
               row.SAMPLE_SIZE === "" ||
               row.SAMPLE_SIZE === null ||
@@ -461,6 +464,7 @@ router.put("/prod-plan-data/:collectId/results", (req, res) => {
             if (
               !charNumber ||
               charNumber.length > 8 ||
+              deviceId.length > 16 ||
               !["Pending", "Pass", "Fail"].includes(result) ||
               (sampleSize !== null &&
                 (!Number.isInteger(sampleSize) || sampleSize < 0))
@@ -489,17 +493,19 @@ router.put("/prod-plan-data/:collectId/results", (req, res) => {
               row.SAMPLE_SIZE === undefined
                 ? null
                 : Number.parseInt(row.SAMPLE_SIZE, 10);
+            const deviceId = String(row.DEVICE_ID || "").trim() || null;
             const result = String(row.RESULT).trim();
 
             connection.query(
               `INSERT INTO PRODUCT_PLAN_DATA_CHAR
-                 (PRODUCT_COLLECT_ID, CHAR_NUMBER, SAMPLE_SIZE, RESULT, CREATE_BY, MODIFIED_BY)
-               VALUES (?, ?, ?, ?, ?, ?)
+                 (PRODUCT_COLLECT_ID, CHAR_NUMBER, SAMPLE_SIZE, DEVICE_ID, RESULT, CREATE_BY, MODIFIED_BY)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
                ON DUPLICATE KEY UPDATE
                  SAMPLE_SIZE = VALUES(SAMPLE_SIZE),
+                 DEVICE_ID = VALUES(DEVICE_ID),
                  RESULT = VALUES(RESULT),
                  MODIFIED_BY = VALUES(MODIFIED_BY)`,
-              [collectId, charNumber, sampleSize, result, actor, actor],
+              [collectId, charNumber, sampleSize, deviceId, result, actor, actor],
               (saveError) => {
                 if (saveError) {
                   connection.end();

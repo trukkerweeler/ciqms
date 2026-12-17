@@ -190,7 +190,11 @@
 }
 
 .collection-results-table th:nth-child(9) {
-  width: 105px;
+  width: 110px;
+}
+
+.collection-results-table th:nth-child(10) {
+  width: 100px;
 }
 
 .collection-results-table input,
