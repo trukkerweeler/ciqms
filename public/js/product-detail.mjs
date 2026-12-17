@@ -10,9 +10,11 @@ loadHeaderFooter();
 
 const PRODUCT_API_URL = "/products";
 const CHAR_API_URL = "/product-char";
+const DOCUMENT_API_URL = "/product-document";
 let currentProductId = null;
 let currentProduct = null;
 let allCharacteristics = [];
+let allProductDocuments = [];
 let allCharacteristicTypes = [];
 let editingCharacteristic = null;
 
@@ -73,10 +75,24 @@ export async function initialize() {
     .getElementById("editCharBtnSave")
     .addEventListener("click", saveEditCharacteristic);
 
-  // Load product and characteristics
+  document
+    .getElementById("btnAddDocument")
+    .addEventListener("click", openDocumentModal);
+  document
+    .getElementById("documentBtnCancel")
+    .addEventListener("click", closeDocumentModal);
+  document
+    .getElementById("documentBackdrop")
+    .addEventListener("click", closeDocumentModal);
+  document
+    .getElementById("documentBtnSave")
+    .addEventListener("click", saveProductDocument);
+
+  // Load product, characteristics, and documents
   await loadProduct();
   await loadCharacteristics();
   await loadCharacteristicTypes();
+  await loadProductDocuments();
 }
 
 /**
@@ -285,9 +301,9 @@ function renderCharacteristics() {
             <td><span class="badge badge-char" style="cursor: pointer;" data-char-no="${c.CHAR_NO}">${c.CHAR_NO}</span></td>
             <td>${c.NAME || "-"}</td>
             <td>${c.TYPE || "-"}</td>
-            <td>${formatNumberWithPrecision(c.NOMINAL, c.SIGNIFICAT_DIGITS)}</td>
-            <td>${formatNumberWithPrecision(c.LOWER, c.SIGNIFICAT_DIGITS)}</td>
-            <td>${formatNumberWithPrecision(c.UPPER, c.SIGNIFICAT_DIGITS)}</td>
+            <td>${formatNumberWithDecimalPlaces(c.NOMINAL, c.SIGNIFICAT_DIGITS)}</td>
+            <td>${formatNumberWithDecimalPlaces(c.LOWER, c.SIGNIFICAT_DIGITS)}</td>
+            <td>${formatNumberWithDecimalPlaces(c.UPPER, c.SIGNIFICAT_DIGITS)}</td>
             <td>${c.SIGNIFICAT_DIGITS || "-"}</td>
             <td>${c.UNITS || "-"}</td>
             <td>${
@@ -319,6 +335,167 @@ function renderCharacteristics() {
   });
 }
 
+async function loadProductDocuments() {
+  try {
+    const response = await fetch(
+      `${DOCUMENT_API_URL}/${encodeURIComponent(currentProductId)}`,
+    );
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || "Failed to load product documents");
+    }
+
+    allProductDocuments = (await response.json()) || [];
+    renderProductDocuments();
+  } catch (error) {
+    console.error("Error loading product documents:", error);
+    allProductDocuments = [];
+    renderProductDocuments(error.message);
+  }
+}
+
+function renderProductDocuments(errorMessage = "") {
+  const container = document.getElementById("documentContainer");
+
+  if (errorMessage) {
+    container.innerHTML = `<div class="empty-message">${escapeHtml(errorMessage)}</div>`;
+    return;
+  }
+  if (!allProductDocuments.length) {
+    container.innerHTML = `
+      <div class="empty-message">
+        No product documents found. Click "+ Add" to upload one.
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="documents-table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Document</th>
+            <th>Origin</th>
+            <th>Type</th>
+            <th>Size</th>
+            <th>Added By</th>
+            <th>Added Date</th>
+            <th>Display</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${allProductDocuments
+            .map((document) => {
+              const viewUrl = `${DOCUMENT_API_URL}/${encodeURIComponent(
+                document.PRODUCT_ID,
+              )}/${encodeURIComponent(document.DOCUMENT_ID)}/view`;
+              const createdDate = document.CREATE_DATE
+                ? new Date(document.CREATE_DATE).toLocaleDateString()
+                : "-";
+
+              return `
+                <tr>
+                  <td>${escapeHtml(document.DOCUMENT_NAME || document.FILE_NAME)}</td>
+                  <td>${escapeHtml(document.DOCUMENT_ORIGIN)}</td>
+                  <td>${escapeHtml(document.DOCUMENT_TYPE)}</td>
+                  <td>${formatFileSize(document.FILE_SIZE)}</td>
+                  <td>${escapeHtml(document.CREATE_BY || "-")}</td>
+                  <td>${escapeHtml(createdDate)}</td>
+                  <td>
+                    <a href="${viewUrl}" target="_blank" rel="noopener">View</a>
+                  </td>
+                </tr>
+              `;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function formatFileSize(bytes) {
+  const size = Number(bytes);
+  if (!Number.isFinite(size) || size < 0) return "-";
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export function openDocumentModal() {
+  document.getElementById("documentForm").reset();
+  document.getElementById("documentErrorBox").classList.remove("show");
+  document.getElementById("documentProductId").value = currentProductId;
+  document.getElementById("documentBackdrop").classList.add("open");
+  document.getElementById("documentModal").classList.add("open");
+  document.getElementById("documentOrigin").focus();
+}
+
+export function closeDocumentModal() {
+  document.getElementById("documentBackdrop").classList.remove("open");
+  document.getElementById("documentModal").classList.remove("open");
+  document.getElementById("documentErrorBox").classList.remove("show");
+  document.getElementById("documentForm").reset();
+}
+
+export async function saveProductDocument() {
+  const form = document.getElementById("documentForm");
+  const fileInput = document.getElementById("documentFile");
+  const origin = document.getElementById("documentOrigin").value;
+  const documentType = document.getElementById("documentType").value;
+  const saveButton = document.getElementById("documentBtnSave");
+  const errorBox = document.getElementById("documentErrorBox");
+
+  errorBox.classList.remove("show");
+  errorBox.textContent = "";
+
+  if (!form.checkValidity()) {
+    form.reportValidity();
+    return;
+  }
+  if (!fileInput.files.length) {
+    showDocumentError("A file is required.");
+    return;
+  }
+
+  const formData = new window.FormData();
+  formData.append("productId", currentProductId);
+  formData.append(
+    "documentName",
+    document.getElementById("documentName").value.trim(),
+  );
+  formData.append("origin", origin);
+  formData.append("documentType", documentType);
+  formData.append("file", fileInput.files[0]);
+
+  saveButton.disabled = true;
+  try {
+    const response = await fetch(DOCUMENT_API_URL, {
+      method: "POST",
+      body: formData,
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showDocumentError(result.error || "Failed to save product document.");
+      return;
+    }
+
+    closeDocumentModal();
+    await loadProductDocuments();
+  } catch (error) {
+    showDocumentError(`Error: ${error.message}`);
+  } finally {
+    saveButton.disabled = false;
+  }
+}
+
+function showDocumentError(message) {
+  const errorBox = document.getElementById("documentErrorBox");
+  errorBox.textContent = message;
+  errorBox.classList.add("show");
+}
+
 /**
  * Helper: Format numbers
  */
@@ -344,6 +521,19 @@ function formatNumberWithPrecision(val, sigDigs) {
   }
   // Otherwise, use default formatting (6 decimals with trailing zeros removed)
   return val.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+function formatNumberWithDecimalPlaces(val, decimalPlaces) {
+  if (val === null || val === undefined || val === "") return "-";
+
+  const numericVal = Number(val);
+  const places = Number.parseInt(decimalPlaces, 10);
+  if (!Number.isFinite(numericVal)) return val;
+  if (!Number.isInteger(places) || places < 0 || places > 100) {
+    return formatNumberWithPrecision(numericVal, decimalPlaces);
+  }
+
+  return numericVal.toFixed(places);
 }
 
 /**

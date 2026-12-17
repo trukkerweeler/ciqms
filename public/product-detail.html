@@ -183,14 +183,16 @@
         color: #721c24;
       }
 
-      .characteristics-section {
+      .characteristics-section,
+      .documents-section {
         display: flex;
         flex-direction: column;
         gap: 8px;
         flex: 1;
       }
 
-      .characteristics-header {
+      .characteristics-header,
+      .documents-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -216,7 +218,8 @@
         text-align: left;
       }
 
-      .characteristics-header h3 {
+      .characteristics-header h3,
+      .documents-header h3 {
         margin: 0;
         font-size: 12px;
         font-weight: 700;
@@ -295,6 +298,21 @@
         color: #0056b3;
       }
 
+      .documents-section table {
+        min-width: 650px;
+      }
+
+      .documents-section th:nth-child(n),
+      .documents-section td:nth-child(n) {
+        width: auto;
+        padding: 7px 8px;
+        text-align: left;
+      }
+
+      .documents-table-container {
+        overflow-x: auto;
+      }
+
       .empty-message {
         display: flex;
         align-items: center;
@@ -362,6 +380,16 @@
             </div>
           </div>
         </div>
+
+        <div class="details-section documents-section">
+          <div class="documents-header">
+            <h3>Product Documents</h3>
+            <button class="btn-sm btn-primary" id="btnAddDocument">+ Add</button>
+          </div>
+          <div id="documentContainer">
+            <div class="empty-message">Loading product documents...</div>
+          </div>
+        </div>
       </div>
     </main>
 
@@ -405,7 +433,7 @@
 
           <div class="form-group">
             <label>Drawing Number</label>
-            <input type="text" id="editDRAWING_NUMBER" maxlength="16" />
+            <input type="text" id="editDRAWING_NUMBER" maxlength="40" />
           </div>
 
           <div class="form-group">
@@ -598,6 +626,64 @@
       <div class="modal-footer">
         <button id="btnCancel" class="btn-secondary">Cancel</button>
         <button id="btnSave" class="btn-primary">Save</button>
+      </div>
+    </div>
+
+    <!-- Add Product Document Modal -->
+    <div class="modal-backdrop" id="documentBackdrop"></div>
+    <div class="modal" id="documentModal">
+      <div class="modal-header">Add Product Document</div>
+      <div class="modal-body">
+        <form id="documentForm">
+          <div id="documentErrorBox" class="error-box"></div>
+
+          <div class="form-group">
+            <label>Product ID <span class="req">*</span></label>
+            <input type="text" id="documentProductId" required readonly />
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Origin <span class="req">*</span></label>
+              <select id="documentOrigin" required>
+                <option value="">-- Select Origin --</option>
+                <option value="Internal">Internal</option>
+                <option value="External">External</option>
+                <option value="Industry">Industry</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Type <span class="req">*</span></label>
+              <select id="documentType" required>
+                <option value="">-- Select Type --</option>
+                <option value="Drawing">Drawing</option>
+                <option value="Specification">Specification</option>
+                <option value="Communication">Communication</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Document Name</label>
+            <input
+              type="text"
+              id="documentName"
+              maxlength="255"
+              placeholder="Leave blank to use the file name"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>File <span class="req">*</span></label>
+            <input type="file" id="documentFile" required />
+            <small>Maximum file size: 25 MB</small>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button id="documentBtnCancel" class="btn-secondary">Cancel</button>
+        <button id="documentBtnSave" class="btn-primary">Save</button>
       </div>
     </div>
 

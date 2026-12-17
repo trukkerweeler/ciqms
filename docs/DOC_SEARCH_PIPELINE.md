@@ -25,15 +25,21 @@ Directory of files -> Apache Tika (extract text + metadata) -> Meilisearch (stor
 
 ## Setup
 
-1. Run a Tika server (extracts text from files) — start it yourself, separately from Node, in every environment:
+1. Start the Express development server:
+   ```powershell
+   npm run dev
    ```
-   docker run -p 9998:9998 apache/tika
+2. In a separate PowerShell window, start the native Tika server (extracts text from files):
+   ```powershell
+   java -jar .\vendor\tika-server-standard-2.9.0.jar
    ```
-2. Run Meilisearch (stores/searches extracted text) — also started separately:
+   Tika uses port `9998`.
+3. In another PowerShell window, start the native Meilisearch server (stores/searches extracted text):
+   ```powershell
+   .\start-meilisearch.ps1
    ```
-   docker run -p 7700:7700 getmeili/meilisearch
-   ```
-3. Add to `.env`. `NODE_ENV` picks the `_DEV` or `_PROD` values via `config/docSearchConfig.js`:
+   Meilisearch uses `http://127.0.0.1:7700` and stores its data in `vendor\meilisearch-data`.
+4. Add to `.env`. `NODE_ENV` picks the `_DEV` or `_PROD` values via `config/docSearchConfig.js`:
    ```
    TIKA_SERVER_URL_DEV=http://localhost:9998
    TIKA_SERVER_URL_PROD=http://tika-prod-host:9998
@@ -46,12 +52,11 @@ Directory of files -> Apache Tika (extract text + metadata) -> Meilisearch (stor
 
 No extra npm packages are required — both services use Node's built-in global `fetch` (Node 18+).
 
-## Production deployment on Windows Server 2012 R2 (no Docker)
+## Production deployment on Windows Server 2012 R2
 
-Docker isn't viable on Server 2012 R2 (Windows containers need Server 2016+; Linux containers would
-require the deprecated Docker Toolbox + VirtualBox). Run Tika and Meilisearch as native processes
-instead, wrapped as Windows Services with [NSSM](https://nssm.cc/download) — the same startup
-pattern already used for this app (`ciqms.bat`/`ciqms.vbs`).
+Run Tika and Meilisearch as native processes, wrapped as Windows Services with
+[NSSM](https://nssm.cc/download) — the same startup pattern already used for this app
+(`ciqms.bat`/`ciqms.vbs`).
 
 1. Confirm a JRE is installed (Tika needs Java 8+): `java -version`.
 2. Download `tika-server-standard-<version>.jar` (https://tika.apache.org/download.html) and the
@@ -74,10 +79,10 @@ pattern already used for this app (`ciqms.bat`/`ciqms.vbs`).
 
 ### Running dev and prod at the same time
 
-- Point `_DEV` and `_PROD` at **different hosts/ports** for Tika and Meilisearch (run two separate Tika containers and two separate Meilisearch instances if both environments run on the same box).
+- Point `_DEV` and `_PROD` at **different hosts/ports** for Tika and Meilisearch (run two separate Tika processes and two separate Meilisearch instances if both environments run on the same box).
 - The Meilisearch index name is automatically suffixed with `_dev` or `_prod` (`config/docSearchConfig.js`), so even if dev and prod happened to share one Meilisearch instance, they can never write into each other's index.
 - The main app already runs dev/prod on separate ports (see `config.js`: 3003 dev, 3004 prod), so there's no HTTP port conflict between the two Express processes either.
-- Node never spawns Tika/Meilisearch itself, so there's no risk of it accidentally launching a duplicate instance.
+- Node does not currently spawn Tika or Meilisearch. Start those processes separately during development and manage them as Windows Services in production.
 
 ## Usage
 

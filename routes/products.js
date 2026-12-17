@@ -88,6 +88,13 @@ router.post("/", (req, res) => {
     return;
   }
 
+  if (drawingNumber && drawingNumber.length > 40) {
+    res
+      .status(400)
+      .json({ error: "DRAWING_NUMBER cannot exceed 40 characters" });
+    return;
+  }
+
   const connection = createDbConnection();
   connection.connect((err) => {
     if (err) {
@@ -154,6 +161,13 @@ router.put("/:productId", (req, res) => {
 
   if (!status) {
     res.status(400).json({ error: "STATUS is required" });
+    return;
+  }
+
+  if (drawingNumber && drawingNumber.length > 40) {
+    res
+      .status(400)
+      .json({ error: "DRAWING_NUMBER cannot exceed 40 characters" });
     return;
   }
 
