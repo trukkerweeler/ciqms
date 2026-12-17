@@ -55,7 +55,7 @@
           <input type="text" id="lot-number" name="LOT_NUMBER" />
 
           <label for="lot-size">Lot Size:</label>
-          <input type="number" id="lot-size" name="LOT_SIZE" />
+          <input type="number" id="lot-size" name="LOT_SIZE" min="1" required />
 
           <label for="assigned-to">Assigned To:</label>
           <select id="assigned-to" name="ASSIGNED_TO" required>
@@ -74,7 +74,25 @@
           <label for="ncm-id">NCM ID:</label>
           <input type="text" id="ncm-id" name="NCM_ID" />
 
+          <input
+            type="hidden"
+            id="inspection-plan-id"
+            name="PRD_INSP_PLN_SYSID"
+          />
+          <input
+            type="hidden"
+            id="inspection-plan-revision"
+            name="PLAN_REV_LEVEL"
+          />
+
           <div class="dialog-actions">
+            <button
+              type="button"
+              id="choose-inspection-plan"
+              class="btn btn-secondary"
+            >
+              Choose Plan
+            </button>
             <button
               id="buttonAddProductPlan"
               class="btn btn-primary"
@@ -82,9 +100,32 @@
             >
               Create
             </button>
+            <span id="loaded-plan-number" class="loaded-plan-number">
+              No plan loaded (optional)
+            </span>
             <button
               type="button"
               id="cancel-add-product-plan"
+              class="btn btn-cancel"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="inspection-plan-dialog" class="dialog plan-chooser-dialog">
+        <form id="inspection-plan-form">
+          <h2>Choose Inspection Plan</h2>
+          <label for="inspection-plan-select">Matching plan:</label>
+          <select id="inspection-plan-select" required>
+            <option value="">-- Select Plan --</option>
+          </select>
+          <div class="dialog-actions">
+            <button type="submit" class="btn btn-primary">Load Plan</button>
+            <button
+              type="button"
+              id="cancel-inspection-plan"
               class="btn btn-cancel"
             >
               Cancel

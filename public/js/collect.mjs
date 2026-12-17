@@ -1,687 +1,277 @@
-import {
-  loadHeaderFooter,
-  getSessionUser,
-  myport,
-  getApiUrl,
-} from "./utils.mjs";
-import {
-  calculateDaysOverdue,
-  createEscalationButton,
-  createEscalationHistory,
-} from "./escalation-utils.mjs";
+import { getApiUrl, getSessionUser, loadHeaderFooter } from "./utils.mjs";
+
 loadHeaderFooter();
-const user = await getSessionUser();
-const port = myport();
-const apiUrl = await getApiUrl();
 
-// Helper function to send closeout email
-async function sendCloseoutEmail(caId, title, assignedTo, closedBy) {
+let collectionId = null;
+let currentUser = null;
+
+function escapeHtml(value) {
+  const element = document.createElement("div");
+  element.textContent = value ?? "";
+  return element.innerHTML;
+}
+
+function formatId(value) {
+  return String(value ?? "").padStart(7, "0");
+}
+
+function formatDate(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
+}
+
+function formatSpecificationValue(value, decimalPlaces) {
+  if (value === null || value === undefined || value === "") return "-";
+  const numericValue = Number(value);
+  const places = Number.parseInt(decimalPlaces, 10);
+  if (!Number.isFinite(numericValue)) return String(value);
+  if (!Number.isInteger(places) || places < 0 || places > 100) {
+    return numericValue.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+  }
+  return numericValue.toFixed(places);
+}
+
+function renderHeader(header) {
+  document.getElementById("collection-title").textContent =
+    `Collection ${formatId(header.PRODUCT_COLLECT_ID)}`;
+  document.getElementById("collection-header").innerHTML = `
+    <h2>Collection Header</h2>
+    <div class="collection-header-grid">
+      <div><span>Product</span><strong>${escapeHtml(header.PRODUCT_ID || "-")}</strong></div>
+      <div><span>Product Revision</span><strong>${escapeHtml(header.PRODUCT_REV_LEVEL || "-")}</strong></div>
+      <div><span>Operation</span><strong>${escapeHtml(header.OPERATION_NO || "-")}</strong></div>
+      <div><span>Lot Number</span><strong>${escapeHtml(header.LOT_NUMBER || "-")}</strong></div>
+      <div><span>Collection Date</span><strong>${escapeHtml(formatDate(header.COLLECTION_DATE))}</strong></div>
+      <div><span>Inspection Plan</span><strong>${escapeHtml(header.PRD_INSP_PLN_SYSID ? formatId(header.PRD_INSP_PLN_SYSID) : "No plan associated")}</strong></div>
+      <div><span>Plan Name</span><strong>${escapeHtml(header.PLAN_NAME || "-")}</strong></div>
+      <div><span>Assigned To</span><strong>${escapeHtml(header.ASSIGNED_TO || "-")}</strong></div>
+      <div><span>Plan Revision</span><strong>${escapeHtml(header.PLAN_REV_LEVEL || "-")}</strong></div>
+      <div><span>Status</span><strong>${header.CLOSED === "Y" ? `Closed ${escapeHtml(formatDate(header.CLOSED_DATE))}` : "Open"}</strong></div>
+    </div>
+  `;
+}
+
+function renderCharacteristics(characteristics, hasPlan, isClosed) {
+  const container = document.getElementById("collection-inspection");
+  if (!hasPlan) {
+    container.innerHTML = `
+      <h2>Inspection Information</h2>
+      <div class="empty-message">
+        This collection header has no inspection plan associated with it.
+      </div>
+    `;
+    return;
+  }
+  if (!characteristics.length) {
+    container.innerHTML = `
+      <h2>Inspection Information</h2>
+      <div class="empty-message">The associated plan has no characteristics.</div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="collection-inspection-heading">
+      <h2>Inspection Information</h2>
+      <div class="collection-inspection-actions">
+        <button type="button" id="save-collection-results" class="button" ${isClosed ? "disabled" : ""}>
+          Save Results
+        </button>
+        <button type="button" id="close-collection" class="button collection-close-button" ${isClosed ? "disabled" : ""}>
+          ${isClosed ? "Collection Closed" : "Close Collection"}
+        </button>
+      </div>
+    </div>
+    <div class="collection-results-scroll">
+      <table class="collection-results-table">
+        <thead>
+          <tr>
+            <th>Characteristic</th>
+            <th>Name</th>
+            <th>Nominal</th>
+            <th>Lower</th>
+            <th>Upper</th>
+            <th>Units</th>
+            <th>Planned Sample</th>
+            <th>Sample Size</th>
+            <th>Results</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${characteristics
+            .map(
+              (characteristic) => `
+                <tr data-char-number="${escapeHtml(characteristic.CHAR_NUMBER)}">
+                  <td>${escapeHtml(characteristic.CHAR_NUMBER)}</td>
+                  <td>${escapeHtml(characteristic.CHAR_NAME || "-")}</td>
+                  <td>${escapeHtml(formatSpecificationValue(characteristic.NOMINAL, characteristic.SIGNIFICAT_DIGITS))}</td>
+                  <td>${escapeHtml(formatSpecificationValue(characteristic.LOWER, characteristic.SIGNIFICAT_DIGITS))}</td>
+                  <td>${escapeHtml(formatSpecificationValue(characteristic.UPPER, characteristic.SIGNIFICAT_DIGITS))}</td>
+                  <td>${escapeHtml(characteristic.UNITS || "-")}</td>
+                  <td>${escapeHtml(characteristic.PLANNED_SAMPLE_SIZE ?? "-")}</td>
+                  <td>
+                    <input
+                      class="collection-sample-size"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value="${escapeHtml(characteristic.SAMPLE_SIZE ?? characteristic.PLANNED_SAMPLE_SIZE ?? "")}"
+                      ${isClosed ? "disabled" : ""}
+                    />
+                  </td>
+                  <td>
+                    <select
+                      class="collection-result"
+                      ${isClosed ? "disabled" : ""}
+                    >
+                      <option value="Pending" ${normalizeResult(characteristic.RESULT) === "Pending" ? "selected" : ""}>Pending</option>
+                      <option value="Pass" ${normalizeResult(characteristic.RESULT) === "Pass" ? "selected" : ""}>Pass</option>
+                      <option value="Fail" ${normalizeResult(characteristic.RESULT) === "Fail" ? "selected" : ""}>Fail</option>
+                    </select>
+                  </td>
+                </tr>
+              `,
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+    <div id="collection-save-status" class="collection-save-status"></div>
+  `;
+
+  document
+    .getElementById("save-collection-results")
+    .addEventListener("click", saveResults);
+  document
+    .getElementById("close-collection")
+    .addEventListener("click", closeCollection);
+}
+
+function normalizeResult(value) {
+  const result = String(value || "").trim().toLowerCase();
+  if (result === "pass" || result === "p" || result === "accepted") {
+    return "Pass";
+  }
+  if (result === "fail" || result === "f" || result === "rejected") {
+    return "Fail";
+  }
+  return "Pending";
+}
+
+async function saveResults() {
+  const status = document.getElementById("collection-save-status");
+  const button = document.getElementById("save-collection-results");
+
+  button.disabled = true;
+  status.textContent = "Saving...";
+  status.className = "collection-save-status";
   try {
-    const response = await fetch(`${apiUrl}/email-history`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        app_module: "CORRECTIVE",
-        app_id: caId,
-        recipient_email: assignedTo,
-        subject: `Corrective Action Closeout: ${caId} - ${title}`,
-        email_body: `Corrective Action Closeout Notice
-
-Corrective Action ID: ${caId}
-Title: ${title}
-Assigned To: ${assignedTo}
-Closed By: ${closedBy}
-Closeout Date: ${new Date().toLocaleDateString()}
-
-This corrective action has been closed. Thank you for your attention to this matter.
-
----
-This is an automated notification from the Quality Management System.`,
-        sent_by: closedBy,
-        email_status: "SENT",
-        email_type: "CLOSEOUT",
-        notes: `Automatic closeout email for CA ${caId}`,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to send closeout email: ${response.status}`);
-    }
-
-    return response.json();
+    const result = await saveCurrentResults();
+    status.textContent = `Saved ${result.saved} characteristic row(s).`;
+    status.classList.add("success");
   } catch (error) {
-    console.error("Error sending closeout email:", error);
-    throw error;
+    status.textContent = error.message;
+    status.classList.add("error");
+  } finally {
+    button.disabled = false;
   }
 }
 
-// Get the id from the url
-let urlParams = new URLSearchParams(window.location.search);
-let caid = urlParams.get("id");
-let url = `${apiUrl}/corrective/${caid}`;
-
-const main = document.querySelector("main");
-const closebutton = document.getElementById("btnClose");
-const editbutton = document.getElementById("editaction");
-const button = document.getElementById("detailsearch");
-
-// Delete the child nodes of the main element
-while (main.firstChild) {
-  main.removeChild(main.firstChild);
-}
-
-// Helper function to disable and grey out close button
-function disableCloseButton() {
-  const closeBtn = document.getElementById("btnCloseCA");
-  if (closeBtn) {
-    closeBtn.disabled = true;
-    closeBtn.style.opacity = "0.5";
-    closeBtn.style.cursor = "not-allowed";
-    closeBtn.style.backgroundColor = "#e0e0e0";
-    closeBtn.title = "This corrective action is already closed";
-  }
-}
-
-// Helper function to update DOM after AJAX save
-async function updateAfterSave() {
-  const response = await fetch(url, { method: "GET" });
+async function saveCurrentResults() {
+  const rows = Array.from(
+    document.querySelectorAll(".collection-results-table tbody tr"),
+  );
+  const results = rows.map((row) => ({
+    CHAR_NUMBER: row.dataset.charNumber,
+    SAMPLE_SIZE: row.querySelector(".collection-sample-size").value,
+    RESULT: row.querySelector(".collection-result").value.trim(),
+  }));
+  const apiUrl = await getApiUrl();
+  const response = await fetch(
+    `${apiUrl}/collect/prod-plan-data/${collectionId}/results`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ results, modifiedBy: currentUser }),
+    },
+  );
+  const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(
-      `Failed to fetch corrective record: ${response.status} ${response.statusText}`,
+    throw new Error(result.error || "Failed to save inspection results.");
+  }
+  return result;
+}
+
+async function initialize() {
+  collectionId = new URLSearchParams(window.location.search).get("id");
+  if (!collectionId) {
+    document.getElementById("collection-header").innerHTML =
+      '<div class="empty-message">No collection ID provided.</div>';
+    document.getElementById("collection-inspection").innerHTML = "";
+    return;
+  }
+
+  try {
+    currentUser = await getSessionUser();
+    const apiUrl = await getApiUrl();
+    const response = await fetch(
+      `${apiUrl}/collect/prod-plan-data/${encodeURIComponent(collectionId)}/details`,
     );
-  }
-  const record = await response.json();
-  const rec = record[0];
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || "Failed to load collection.");
+    }
 
-  // Update correction section
-  const correctionTextElem = document.querySelector("#correctiontext");
-  if (correctionTextElem && rec["CORRECTION_TEXT"]) {
-    correctionTextElem.innerHTML = rec["CORRECTION_TEXT"].replace(
-      /\n/g,
-      "<br>",
+    renderHeader(data.header);
+    renderCharacteristics(
+      data.characteristics || [],
+      Boolean(data.header.PRD_INSP_PLN_SYSID),
+      data.header.CLOSED === "Y",
     );
-  }
-
-  const actionerElem = document.querySelector("#actioner");
-  if (actionerElem) {
-    const actioner = rec["ACTION_BY"] ? rec["ACTION_BY"].toUpperCase() : "";
-    actionerElem.textContent = "Action By: " + actioner;
-  }
-
-  // Update cause section
-  const causeTextElem = document.querySelector("#causetext");
-  if (causeTextElem && rec["CAUSE_TEXT"]) {
-    causeTextElem.innerHTML = rec["CAUSE_TEXT"].replace(/\n/g, "<br>");
-  }
-
-  // Update control/systemic section
-  const controlTextElem = document.querySelector("#controltext");
-  if (controlTextElem && rec["CONTROL_TEXT"]) {
-    controlTextElem.innerHTML = rec["CONTROL_TEXT"].replace(/\n/g, "<br>");
+  } catch (error) {
+    document.getElementById("collection-header").innerHTML =
+      `<div class="empty-message">${escapeHtml(error.message)}</div>`;
+    document.getElementById("collection-inspection").innerHTML = "";
   }
 }
 
-fetch(url, { method: "GET" })
-  .then((response) => {
+document.addEventListener("DOMContentLoaded", initialize);
+
+async function closeCollection() {
+  if (
+    !window.confirm(
+      "Close this collection? After closing, inspection results cannot be edited.",
+    )
+  ) {
+    return;
+  }
+
+  const status = document.getElementById("collection-save-status");
+  const button = document.getElementById("close-collection");
+  button.disabled = true;
+  status.textContent = "Closing collection...";
+  status.className = "collection-save-status";
+
+  try {
+    await saveCurrentResults();
+    const apiUrl = await getApiUrl();
+    const response = await fetch(
+      `${apiUrl}/collect/prod-plan-data/${collectionId}/close`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ closedBy: currentUser }),
+      },
+    );
+    const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(
-        `Failed to fetch corrective record: ${response.status} ${response.statusText}`,
-      );
+      throw new Error(result.error || "Failed to close collection.");
     }
-    return response.json();
-  })
-  .then(async (record) => {
-    // console.log(record);
-    let caid = record[0]["CORRECTIVE_ID"];
-    for (const key in record) {
-      // Header =======================================
-      const mainTitle = document.createElement("h1");
-      const divSubTitle = document.createElement("div");
-      divSubTitle.setAttribute("class", "subtitlewithbutton");
-      const subTitle = document.createElement("h2");
-      mainTitle.textContent = "Corrective Action Report";
-      mainTitle.setAttribute("class", "header");
-
-      subTitle.textContent =
-        "Corrective Id: " +
-        record[key]["CORRECTIVE_ID"] +
-        " - " +
-        record[key]["TITLE"];
-      subTitle.setAttribute("class", "header2");
-
-      // Create close button
-      const closebutton = document.createElement("button");
-      closebutton.setAttribute("class", "closebutton");
-      closebutton.setAttribute("id", "btnCloseCA");
-      closebutton.textContent = "Close CA";
-
-      // Disable close button if already closed
-      if (
-        record[key]["CLOSED"] === "Y" ||
-        (record[key]["CLOSED_DATE"] &&
-          record[key]["CLOSED_DATE"] !== "0000-00-00" &&
-          record[key]["CLOSED_DATE"] !== "")
-      ) {
-        closebutton.disabled = true;
-        closebutton.style.opacity = "0.5";
-        closebutton.style.cursor = "not-allowed";
-        closebutton.style.backgroundColor = "#e0e0e0";
-        closebutton.title = "This corrective action is already closed";
-      }
-
-      divSubTitle.appendChild(subTitle);
-
-      // Create a buttons container for proper alignment
-      const buttonsContainer = document.createElement("div");
-      buttonsContainer.style.display = "flex";
-      buttonsContainer.style.justifyContent = "flex-end";
-      buttonsContainer.style.alignItems = "center";
-      buttonsContainer.style.gap = "10px";
-
-      // Add escalation button if overdue
-      const daysOverdue = calculateDaysOverdue(record[key]["DUE_DATE"]);
-      if (daysOverdue > 0 && record[key]["CLOSED"] !== "Y") {
-        const escalationBtn = createEscalationButton(
-          "CORRECTIVE",
-          record[key]["CORRECTIVE_ID"],
-          record[key]["TITLE"],
-          record[key]["ASSIGNED_TO"],
-          daysOverdue,
-          user,
-          () => {
-            // Refresh page on successful escalation
-            location.reload();
-          },
-        );
-        buttonsContainer.appendChild(escalationBtn);
-      }
-
-      // Add close button to container
-      buttonsContainer.appendChild(closebutton);
-      divSubTitle.appendChild(buttonsContainer);
-
-      // Detail section=======================================
-      const detailSection = document.createElement("section");
-      detailSection.setAttribute("class", "section");
-      detailSection.setAttribute("id", "detailSection");
-      const detailHeader = document.createElement("h3");
-      detailHeader.textContent = "Details";
-      const caDate = document.createElement("p");
-      caDate.setAttribute("class", "actiondate");
-      if (record[key]["CORRECTIVE_DATE"]) {
-        caDate.innerHTML =
-          "Issue Date:" + " " + record[key]["CORRECTIVE_DATE"].substring(0, 10);
-      } else {
-        caDate.innerHTML = "Issue Date:" + " " + "";
-      }
-      caDate.setAttribute("class", "tbl");
-      const caAssTo = document.createElement("p");
-      caAssTo.textContent = "Assigned To:" + " " + record[key]["ASSIGNED_TO"];
-      caAssTo.setAttribute("class", "tbl");
-      caAssTo.setAttribute("id", "assignedto");
-      const caClosedDate = document.createElement("p");
-      if (
-        record[key]["CLOSED_DATE"] === null ||
-        record[key]["CLOSED_DATE"] === "0000-00-00" ||
-        record[key]["CLOSED_DATE"] === "" ||
-        record[key]["CLOSED_DATE"].length === 0
-      ) {
-        caClosedDate.textContent = "Closed Date:" + " " + "";
-      } else {
-        caClosedDate.textContent =
-          "Closed Date:" + " " + record[key]["CLOSED_DATE"].substring(0, 10);
-        // closebutton.disabled = true;
-      }
-      caClosedDate.setAttribute("class", "tbl");
-      const caRef = document.createElement("p");
-      caRef.textContent = "Reference:" + " " + record[key]["REFERENCE"];
-      caRef.setAttribute("class", "tbl");
-      caRef.setAttribute("id", "reference");
-      const reqBy = document.createElement("p");
-      reqBy.textContent = "Request By:" + " " + record[key]["REQUEST_BY"];
-      reqBy.setAttribute("class", "tbl");
-      reqBy.setAttribute("id", "requestby");
-      const project = document.createElement("p");
-      if (record[key]["PROJECT_ID"] === null) {
-        project.textContent = "Project:" + " " + "(No project)";
-      } else {
-        project.textContent = "Project:" + " " + record[key]["PROJECT_ID"];
-      }
-      project.setAttribute("class", "tbl");
-      project.setAttribute("id", "project");
-
-      const btnDetails = document.createElement("button");
-      btnDetails.setAttribute("id", "btnDetails");
-      btnDetails.setAttribute("class", "btnEditNotes");
-      btnDetails.textContent = "Edit";
-      btnDetails.addEventListener("click", (e) => {
-        e.preventDefault();
-        // load values to the form
-        document.getElementById("assignedto").value =
-          record[key]["ASSIGNED_TO"];
-        document.getElementById("reference").value = record[key]["REFERENCE"];
-        document.getElementById("requestby").value = record[key]["REQUEST_BY"];
-        document.getElementById("project").value = record[key]["PROJECT_ID"];
-        // show the dialog
-        document.getElementById("detailsDialog").showModal();
-
-        // save the changes
-        document
-          .getElementById("detailSave")
-          .addEventListener("click", async (e) => {
-            e.preventDefault();
-            // get the values from the form
-            let assignedto = document
-              .getElementById("assignedto")
-              .value.toUpperCase();
-            let reference = document.getElementById("reference").value;
-            let requestby = document
-              .getElementById("requestby")
-              .value.toUpperCase();
-            let project = document.getElementById("project").value;
-            // update the record
-            let url = `${apiUrl}/corrective/${caid}`;
-            await fetch(url, {
-              method: "PUT",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                ASSIGNED_TO: assignedto,
-                REFERENCE: reference,
-                REQUEST_BY: requestby,
-                PROJECT_ID: project,
-              }),
-            });
-            // close the dialog
-            document.getElementById("detailsDialog").close();
-            // reload the page
-            location.reload();
-          });
-      });
-
-      // close button
-      // const btnClose = document.createElement('button');
-      // btnClose.setAttribute('id', 'btnClose');
-      // btnClose.setAttribute('class', 'btnEditNotes');
-      // btnClose.textContent = 'Close';
-
-      closebutton.addEventListener("click", async (e) => {
-        e.preventDefault();
-        // If not TKENT, do not allow to close
-        if (user !== "TKENT") {
-          alert("Only TKENT can close the CA");
-          return;
-        }
-        const closeUrl = `${apiUrl}/corrective/${caid}/close`;
-        await fetch(closeUrl, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            MODIFIED_BY: user,
-            CLOSED: "Y",
-            CLOSED_DATE: new Date().toISOString(),
-          }),
-        });
-
-        // Send closeout email
-        try {
-          await sendCloseoutEmail(
-            caid,
-            record[key]["TITLE"],
-            record[key]["ASSIGNED_TO"],
-            user,
-          );
-        } catch (error) {
-          console.error("Error sending closeout email:", error);
-          // Don't fail the close operation if email fails
-        }
-
-        // Disable the button and grey it out
-        disableCloseButton();
-        // Update the DOM with fresh data
-        await updateAfterSave();
-      });
-
-      const detailButtons = document.createElement("div");
-      detailButtons.setAttribute("class", "detailButtons");
-      detailButtons.setAttribute("id", "detailButtons");
-      // detailButtons.appendChild(btnClose);
-      detailButtons.appendChild(btnDetails);
-
-      const empty = document.createElement("p");
-
-      // Append the elements to the detail section
-      detailSection.appendChild(detailHeader);
-      // detailSection.appendChild(btnClose);
-      detailSection.appendChild(detailButtons);
-      detailSection.appendChild(empty);
-      detailSection.appendChild(caDate);
-      detailSection.appendChild(caAssTo);
-      detailSection.appendChild(caClosedDate);
-      detailSection.appendChild(caRef);
-      detailSection.appendChild(reqBy);
-      detailSection.appendChild(project);
-
-      // Trend section=======================================
-      const trendSection = document.createElement("section");
-      trendSection.setAttribute("id", "trendSection");
-      trendSection.setAttribute("class", "notes-section");
-      const trendHeader = document.createElement("h3");
-      trendHeader.textContent = "NC Trend";
-      const trendText = document.createElement("p");
-      trendText.textContent = record[key]["NC_TREND"];
-      trendText.innerHTML = trendText.innerHTML.replace(/\n/g, "<br>");
-      trendSection.appendChild(trendHeader);
-      trendSection.appendChild(trendText);
-
-      // Correction section=======================================
-      const correctionSection = document.createElement("section");
-      correctionSection.setAttribute("id", "correctionSection");
-      correctionSection.setAttribute("class", "notes-section");
-      const correctionHeader = document.createElement("h3");
-      correctionHeader.textContent = "Correction";
-      const correctionText = document.createElement("p");
-      correctionText.setAttribute("id", "correctiontext");
-      correctionText.textContent = record[key]["CORRECTION_TEXT"];
-      correctionText.innerHTML = correctionText.innerHTML.replace(
-        /\n/g,
-        "<br>",
-      );
-      const correctionDate = document.createElement("p");
-      // correctionDate.setAttribute('class', 'tbl');
-      correctionDate.setAttribute("class", "actiondate");
-      if (record[key]["CORRECTION_DATE"]) {
-        correctionDate.innerHTML =
-          "Correction Date:" +
-          " " +
-          record[key]["CORRECTION_DATE"].substring(0, 10);
-      } else {
-        correctionDate.innerHTML = "Correction Date:" + " " + "";
-      }
-      const actionby = document.createElement("p");
-      actionby.setAttribute("id", "actioner");
-      let dbActioner = record[key]["ACTION_BY"];
-      if (dbActioner === null) {
-        dbActioner = "";
-      } else {
-        dbActioner = dbActioner.toUpperCase();
-      }
-      actionby.textContent = "Action By:" + " " + dbActioner;
-
-      const btnCorrection = document.createElement("button");
-      btnCorrection.setAttribute("id", "btnCorrection");
-      btnCorrection.setAttribute("class", "btnEditNotes");
-      btnCorrection.textContent = "Edit";
-      btnCorrection.addEventListener("click", (e) => {
-        e.preventDefault();
-        // load values to the form
-        let actioner = record[key]["ACTION_BY"];
-        if (actioner === null) {
-          actioner = "";
-        } else {
-          actioner = actioner.toUpperCase();
-        }
-        document.getElementById("actionby").value = actioner;
-        document.getElementById("correctiontext").value =
-          record[key]["CORRECTION_TEXT"];
-        document.getElementById("correctiondate").value =
-          record[key]["CORRECTION_DATE"];
-        // show the dialog
-        document.getElementById("correctionDialog").showModal();
-
-        // Attach save handler only once
-        const correctionSaveBtn = document.getElementById("correctionSave");
-        if (!correctionSaveBtn.dataset.listener) {
-          correctionSaveBtn.addEventListener("click", async (e) => {
-            e.preventDefault();
-            let newactioner = document.getElementById("actionby").value;
-            newactioner = newactioner ? newactioner.toUpperCase() : "";
-            let correctiontext = record[key]["CORRECTION_TEXT"] || "";
-            let newcorrectiontext = document.getElementById(
-              "new-correction-text",
-            ).value;
-            let formatteddate = new Date()
-              .toISOString()
-              .replace("T", " ")
-              .substring(0, 19);
-            newcorrectiontext =
-              user + " - " + formatteddate + "\n " + newcorrectiontext + "\n";
-            let concatText =
-              !correctiontext || correctiontext === ""
-                ? newcorrectiontext
-                : newcorrectiontext + "\n" + correctiontext;
-            let correctiondate =
-              document.getElementById("correctiondate").value;
-            let url = `${apiUrl}/corrective/${caid}`;
-            await fetch(url, {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                CORRECTION_DATE: correctiondate,
-                CORRECTION_TEXT: concatText,
-                ACTION_BY: newactioner,
-                MODIFIED_BY: user,
-              }),
-            });
-            document.getElementById("correctionDialog").close();
-            await updateAfterSave();
-          });
-          correctionSaveBtn.dataset.listener = "true";
-        }
-      });
-      // Create a grid container for the correction header and button
-      const correctionHeaderGrid = document.createElement("div");
-      correctionHeaderGrid.setAttribute("class", "section-header-grid");
-
-      // Add header and button to the grid
-      correctionHeaderGrid.appendChild(correctionHeader);
-      correctionHeaderGrid.appendChild(btnCorrection);
-
-      // Create container for correction content
-      const correctionContent = document.createElement("div");
-      correctionContent.setAttribute("class", "section-content");
-      correctionContent.appendChild(correctionDate);
-      correctionContent.appendChild(actionby);
-      correctionContent.appendChild(correctionText);
-
-      // Append to correction section
-      correctionSection.appendChild(correctionHeaderGrid);
-      correctionSection.appendChild(correctionContent);
-
-      // Cause section=======================================
-      const causeSection = document.createElement("section");
-      causeSection.setAttribute("id", "causeSection");
-      causeSection.setAttribute("class", "notes-section");
-      const causeHeader = document.createElement("h3");
-      causeHeader.textContent = "Cause";
-      const causeText = document.createElement("p");
-      causeText.setAttribute("id", "causetext");
-      causeText.textContent = record[key]["CAUSE_TEXT"];
-      causeText.innerHTML = causeText.innerHTML.replace(/\n/g, "<br>");
-      const btnCause = document.createElement("button");
-      btnCause.setAttribute("id", "btnCause");
-      btnCause.setAttribute("class", "btnEditNotes");
-      btnCause.textContent = "Edit";
-
-      btnCause.addEventListener("click", (e) => {
-        e.preventDefault();
-        // load values to the form
-        document.getElementById("causetext").value = record[key]["CAUSE_TEXT"];
-        // show the dialog
-        document.getElementById("causeDialog").showModal();
-
-        // save the changes
-        document
-          .getElementById("causeSave")
-          .addEventListener("click", async (e) => {
-            e.preventDefault();
-            // get the values from the form
-            let causetext = record[key]["CAUSE_TEXT"] || "";
-            let newcausetext = document.getElementById("new-cause-text").value;
-            let formatteddate = new Date().toISOString();
-            formatteddate = formatteddate.replace("T", " ").substring(0, 19);
-            // replace the colon
-            // formatteddate = formatteddate.replace(':', '');
-            newcausetext =
-              user + " - " + formatteddate + "\n " + newcausetext + "\n";
-            let concatText = "";
-            // if causetext is empty, just use the newcausetext
-            if (causetext === "" || causetext === null) {
-              concatText = newcausetext;
-            } else {
-              concatText = newcausetext + "\n" + causetext;
-              // console.log(concatText);
-            }
-            // let causetext = document.getElementById('causetext').value;
-            // let causeDate = document.getElementById('causedate').value;
-            let causeDate = new Date().toISOString().slice(0, 10);
-            // update the record
-            let url = `${apiUrl}/corrective/${caid}`;
-            await fetch(url, {
-              method: "PUT",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                CAUSE_DATE: causeDate, //the date is not being updated - placeholder for uniform route
-                CAUSE_TEXT: concatText,
-              }),
-            });
-            // close the dialog
-            document.getElementById("causeDialog").close();
-            await updateAfterSave();
-          });
-      });
-
-      // Create a grid container for the cause header and button
-      const causeHeaderGrid = document.createElement("div");
-      causeHeaderGrid.setAttribute("class", "section-header-grid");
-
-      // Add header and button to the grid
-      causeHeaderGrid.appendChild(causeHeader);
-      causeHeaderGrid.appendChild(btnCause);
-
-      // Create container for cause content
-      const causeContent = document.createElement("div");
-      causeContent.setAttribute("class", "section-content");
-      causeContent.appendChild(causeText);
-
-      // Add child elements to the cause section
-      causeSection.appendChild(causeHeaderGrid);
-      causeSection.appendChild(causeContent);
-
-      // Control section=======================================
-      const controlSection = document.createElement("section");
-      controlSection.setAttribute("id", "controlSection");
-      controlSection.setAttribute("class", "notes-section");
-      const controlHeader = document.createElement("h3");
-      controlHeader.textContent = "Systemic Remedy";
-      const controlText = document.createElement("p");
-      controlText.setAttribute("id", "controltext");
-      controlText.textContent = record[key]["CONTROL_TEXT"];
-      controlText.innerHTML = controlText.innerHTML.replace(/\n/g, "<br>");
-      const controlDate = document.createElement("p");
-      controlDate.setAttribute("class", "actiondate2");
-      if (record[key]["CORR_ACTION_DATE"]) {
-        controlDate.innerHTML =
-          "Systemic Date:" +
-          " " +
-          record[key]["CORR_ACTION_DATE"].substring(0, 10);
-      } else {
-        controlDate.innerHTML = "Systemic Date:" + " " + "";
-      }
-      const btnControl = document.createElement("button");
-      btnControl.setAttribute("id", "btnControl");
-      btnControl.setAttribute("class", "btnEditNotes");
-      btnControl.textContent = "Edit";
-
-      btnControl.addEventListener("click", (e) => {
-        e.preventDefault();
-        // load values to the form
-        document.getElementById("controltext").value =
-          record[key]["CONTROL_TEXT"];
-        // show the dialog
-        document.getElementById("controlDialog").showModal();
-
-        // save the changes
-        document
-          .getElementById("controlSave")
-          .addEventListener("click", async (e) => {
-            e.preventDefault();
-            // get the values from the form
-            let controltext = record[key]["CONTROL_TEXT"] || "";
-            let newcontroltext =
-              document.getElementById("new-control-text").value;
-            let formatteddate = new Date().toISOString();
-            formatteddate = formatteddate.replace("T", " ").substring(0, 19);
-            // replace the colon
-            // formatteddate = formatteddate.replace(':', '');
-            newcontroltext =
-              user + " - " + formatteddate + "\n " + newcontroltext + "\n";
-            let concatText = "";
-            // if controltext is empty, just use the newcontroltext
-            if (controltext === "" || controltext === null) {
-              concatText = newcontroltext;
-            } else {
-              concatText = newcontroltext + "\n" + controltext;
-              // console.log(concatText);
-            }
-            // let controltext = document.getElementById('controltext').value;
-            // let controlDate = document.getElementById('controldate').value;
-            let controlDate = new Date().toISOString().slice(0, 10);
-            // update the record
-            let url = `${apiUrl}/corrective/${caid}`;
-            await fetch(url, {
-              method: "PUT",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                CORR_ACTION_DATE: controlDate,
-                CONTROL_TEXT: concatText,
-              }),
-            });
-            // close the dialog
-            document.getElementById("controlDialog").close();
-            await updateAfterSave();
-          });
-      });
-
-      // Create a grid container for the control header and button
-      const controlHeaderGrid = document.createElement("div");
-      controlHeaderGrid.setAttribute("class", "section-header-grid");
-
-      // Add header and button to the grid
-      controlHeaderGrid.appendChild(controlHeader);
-      controlHeaderGrid.appendChild(btnControl);
-
-      // Create container for control content
-      const controlContent = document.createElement("div");
-      controlContent.setAttribute("class", "section-content");
-      controlContent.appendChild(controlDate);
-      controlContent.appendChild(controlText);
-
-      // Add child elements to the control section
-      controlSection.appendChild(controlHeaderGrid);
-      controlSection.appendChild(controlContent);
-
-      // Append the elements to the main element================
-      main.appendChild(mainTitle);
-      main.appendChild(divSubTitle);
-      main.appendChild(detailSection);
-      main.appendChild(trendSection);
-      main.appendChild(correctionSection);
-      main.appendChild(causeSection);
-      main.appendChild(controlSection);
-
-      // Add escalation history
-      const escalationHistory = await createEscalationHistory(
-        "CORRECTIVE",
-        record[key]["CORRECTIVE_ID"],
-      );
-      main.appendChild(escalationHistory);
-    }
-  });
+    window.location.reload();
+  } catch (error) {
+    status.textContent = error.message;
+    status.classList.add("error");
+    button.disabled = false;
+  }
+}

@@ -355,6 +355,12 @@ function renderCharacteristics(chars) {
   charList.innerHTML = html;
 }
 
+function selectAllCharacteristics() {
+  document
+    .querySelectorAll(".char-checkbox")
+    .forEach((checkbox) => (checkbox.checked = true));
+}
+
 /**
  * Move to step 2 (characteristics selection)
  */
@@ -479,6 +485,7 @@ function setupEventListeners() {
   const loadPlanBtn = document.getElementById("load-plan-btn");
   const dialog = document.getElementById("inspplan-dialog");
   const filterInput = document.getElementById("filter-product-id");
+  const selectAllBtn = document.getElementById("select-all-characteristics");
 
   // Ensure dialog is closed on load
   if (dialog && dialog.open) {
@@ -493,6 +500,8 @@ function setupEventListeners() {
       e.preventDefault();
       lookupPlan();
     });
+  if (selectAllBtn)
+    selectAllBtn.addEventListener("click", selectAllCharacteristics);
 
   // Add filter input listener
   if (filterInput) {

@@ -111,8 +111,10 @@ router.post("/prod-plan-data", (req, res) => {
       }
 
       const {
+        PRD_INSP_PLN_SYSID,
         PRODUCT_ID,
         PRODUCT_REV_LEVEL,
+        PLAN_REV_LEVEL,
         OPERATION_NO,
         COLLECTION_DATE,
         PO_NUMBER,
@@ -143,9 +145,20 @@ router.post("/prod-plan-data", (req, res) => {
         });
       }
 
+      const lotSize = Number.parseInt(LOT_SIZE, 10);
+      if (!Number.isInteger(lotSize) || lotSize < 1) {
+        connection.end();
+        return res.status(400).json({
+          success: false,
+          error: "LOT_SIZE is required and must be at least 1.",
+        });
+      }
+
       const query = `INSERT INTO PRODUCT_PLAN_DATA (
+        PRD_INSP_PLN_SYSID,
         PRODUCT_ID,
         PRODUCT_REV_LEVEL,
+        PLAN_REV_LEVEL,
         OPERATION_NO,
         COLLECTION_DATE,
         PO_NUMBER,
@@ -158,16 +171,19 @@ router.post("/prod-plan-data", (req, res) => {
         NCM_ID,
         CREATE_BY,
         CREATE_DATE
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
+      let resolvedPlanRevision = PLAN_REV_LEVEL || null;
       const values = [
+        PRD_INSP_PLN_SYSID || null,
         PRODUCT_ID || null,
         PRODUCT_REV_LEVEL || null,
+        resolvedPlanRevision,
         OPERATION_NO || null,
         COLLECTION_DATE || null,
         PO_NUMBER || null,
         LOT_NUMBER || null,
-        LOT_SIZE || null,
+        lotSize,
         ASSIGNED_TO || null,
         DUE_DATE || null,
         ACCEPTED || null,
@@ -177,49 +193,513 @@ router.post("/prod-plan-data", (req, res) => {
         CREATE_DATE || null,
       ];
 
-      connection.query(query, values, (err, result) => {
-        if (err) {
-          console.error("Error inserting PRODUCT_PLAN_DATA: " + err);
-          res.status(500).json({
-            success: false,
-            error: "Failed to insert record: " + err.message,
+      const insertCollection = () => {
+        values[3] = resolvedPlanRevision;
+        connection.query(query, values, (err, result) => {
+          if (err) {
+            console.error("Error inserting PRODUCT_PLAN_DATA: " + err);
+            res.status(500).json({
+              success: false,
+              error: "Failed to insert record: " + err.message,
+            });
+            connection.end();
+            return;
+          }
+
+          // Get the auto-generated ID
+          const PRODUCT_COLLECT_ID = result.insertId
+            .toString()
+            .padStart(7, "0");
+
+          // Return the full saved record so frontend can display it immediately
+          res.json({
+            success: true,
+            record: {
+              PRODUCT_COLLECT_ID,
+              PRD_INSP_PLN_SYSID,
+              PRODUCT_ID,
+              PRODUCT_REV_LEVEL,
+              PLAN_REV_LEVEL: resolvedPlanRevision,
+              OPERATION_NO,
+              COLLECTION_DATE,
+              PO_NUMBER,
+              LOT_NUMBER,
+              LOT_SIZE,
+              ASSIGNED_TO,
+              DUE_DATE,
+              ACCEPTED,
+              REJECTED,
+              NCM_ID,
+              CREATE_BY,
+              CREATE_DATE,
+            },
           });
+
           connection.end();
-          return;
-        }
-
-        // Get the auto-generated ID
-        const PRODUCT_COLLECT_ID = result.insertId.toString().padStart(7, "0");
-
-        // Return the full saved record so frontend can display it immediately
-        res.json({
-          success: true,
-          record: {
-            PRODUCT_COLLECT_ID,
-            PRODUCT_ID,
-            PRODUCT_REV_LEVEL,
-            OPERATION_NO,
-            COLLECTION_DATE,
-            PO_NUMBER,
-            LOT_NUMBER,
-            LOT_SIZE,
-            ASSIGNED_TO,
-            DUE_DATE,
-            ACCEPTED,
-            REJECTED,
-            NCM_ID,
-            CREATE_BY,
-            CREATE_DATE,
-          },
         });
+      };
 
-        connection.end();
-      });
+      if (!PRD_INSP_PLN_SYSID) {
+        insertCollection();
+        return;
+      }
+
+      connection.query(
+        `SELECT PLAN_REV_LEVEL
+         FROM PRODUCT_INSP_PLAN
+         WHERE PRD_INSP_PLN_SYSID = ?
+           AND PRODUCT_ID = ?
+           AND PRODUCT_REV_LEVEL = ?
+           AND OPERATION_NO = ?`,
+        [
+          PRD_INSP_PLN_SYSID,
+          PRODUCT_ID,
+          PRODUCT_REV_LEVEL,
+          OPERATION_NO,
+        ],
+        (planError, plans) => {
+          if (planError) {
+            console.error("Error validating inspection plan:", planError);
+            connection.end();
+            res.status(500).json({
+              success: false,
+              error: "Failed to validate the selected inspection plan.",
+            });
+            return;
+          }
+          if (!plans || plans.length === 0) {
+            connection.end();
+            res.status(400).json({
+              success: false,
+              error:
+                "The selected inspection plan does not match the collection.",
+            });
+            return;
+          }
+
+          resolvedPlanRevision = plans[0].PLAN_REV_LEVEL || null;
+          insertCollection();
+        },
+      );
     });
   } catch (err) {
     console.error("Error in POST /prod-plan-data:", err);
     res.sendStatus(500);
   }
+});
+
+router.get("/prod-plan-data/:collectId/details", (req, res) => {
+  const connection = mysql.createConnection({
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASS,
+    port: 3306,
+    database: "quality",
+  });
+  const collectId = parseInt(req.params.collectId, 10);
+  if (!Number.isInteger(collectId) || collectId < 1) {
+    res.status(400).json({ error: "Invalid collection ID." });
+    return;
+  }
+
+  connection.query(
+    `SELECT pd.*, pip.PLAN_NAME
+     FROM PRODUCT_PLAN_DATA pd
+     LEFT JOIN PRODUCT_INSP_PLAN pip
+       ON pip.PRD_INSP_PLN_SYSID = pd.PRD_INSP_PLN_SYSID
+     WHERE pd.PRODUCT_COLLECT_ID = ?`,
+    [collectId],
+    (headerError, headers) => {
+      if (headerError) {
+        connection.end();
+        console.error("Failed to retrieve collection header:", headerError);
+        res.status(500).json({ error: "Failed to retrieve collection." });
+        return;
+      }
+      if (headers.length === 0) {
+        connection.end();
+        res.status(404).json({ error: "Collection not found." });
+        return;
+      }
+
+      const header = headers[0];
+      if (!header.PRD_INSP_PLN_SYSID) {
+        connection.end();
+        res.json({ header, characteristics: [] });
+        return;
+      }
+
+      connection.query(
+        `SELECT pic.CHAR_NUMBER,
+                pc.NAME AS CHAR_NAME,
+                pc.TYPE,
+                pc.NOMINAL,
+                pc.LOWER,
+                pc.UPPER,
+                pc.UNITS,
+                pc.SIGNIFICAT_DIGITS,
+                pic.SAMPLE_SIZE AS PLANNED_SAMPLE_SIZE,
+                result.SAMPLE_SIZE,
+                result.RESULT,
+                result.MODIFIED_BY,
+                result.MODIFIED_DATE
+         FROM PRD_INSP_PLN_CHR pic
+         LEFT JOIN PRODUCT_CHAR pc
+           ON pc.PRODUCT_ID = ?
+          AND pc.CHAR_NO = pic.CHAR_NUMBER
+         LEFT JOIN PRODUCT_PLAN_DATA_CHAR result
+           ON result.PRODUCT_COLLECT_ID = ?
+          AND result.CHAR_NUMBER = pic.CHAR_NUMBER
+         WHERE pic.PRD_INSP_PLN_SYSID = ?
+         ORDER BY pic.CHAR_NUMBER`,
+        [header.PRODUCT_ID, collectId, header.PRD_INSP_PLN_SYSID],
+        (characteristicError, characteristics) => {
+          connection.end();
+          if (characteristicError) {
+            console.error(
+              "Failed to retrieve collection characteristics:",
+              characteristicError,
+            );
+            res
+              .status(500)
+              .json({ error: "Failed to retrieve inspection characteristics." });
+            return;
+          }
+          res.json({ header, characteristics: characteristics || [] });
+        },
+      );
+    },
+  );
+});
+
+router.put("/prod-plan-data/:collectId/results", (req, res) => {
+  const collectId = parseInt(req.params.collectId, 10);
+  const results = Array.isArray(req.body.results) ? req.body.results : [];
+  if (!Number.isInteger(collectId) || collectId < 1) {
+    res.status(400).json({ error: "Invalid collection ID." });
+    return;
+  }
+  if (results.length === 0) {
+    res.status(400).json({ error: "At least one characteristic is required." });
+    return;
+  }
+
+  const connection = mysql.createConnection({
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASS,
+    port: 3306,
+    database: "quality",
+  });
+  const actor =
+    req.session?.user?.username ||
+    req.session?.user_id ||
+    req.user ||
+    req.body.modifiedBy ||
+    "SYSTEM";
+
+  connection.query(
+    "SELECT PRODUCT_COLLECT_ID, PRD_INSP_PLN_SYSID, CLOSED FROM PRODUCT_PLAN_DATA WHERE PRODUCT_COLLECT_ID = ? AND PRD_INSP_PLN_SYSID IS NOT NULL",
+    [collectId],
+    (headerError, headers) => {
+      if (headerError || headers.length === 0) {
+        connection.end();
+        if (headerError) {
+          console.error("Failed to validate collection header:", headerError);
+          res.status(500).json({ error: "Failed to validate collection." });
+        } else {
+          res.status(404).json({
+            error: "Collection not found or no inspection plan is associated.",
+          });
+        }
+        return;
+      }
+      if (headers[0].CLOSED === "Y") {
+        connection.end();
+        res
+          .status(409)
+          .json({ error: "This collection is closed and cannot be edited." });
+        return;
+      }
+
+      connection.query(
+        "SELECT CHAR_NUMBER FROM PRD_INSP_PLN_CHR WHERE PRD_INSP_PLN_SYSID = ?",
+        [headers[0].PRD_INSP_PLN_SYSID],
+        (planError, planCharacteristics) => {
+          if (planError) {
+            connection.end();
+            console.error("Failed to validate plan characteristics:", planError);
+            res.status(500).json({
+              error: "Failed to validate inspection plan characteristics.",
+            });
+            return;
+          }
+
+          const validCharacteristics = new Set(
+            planCharacteristics.map((row) => String(row.CHAR_NUMBER)),
+          );
+          const invalidCharacteristic = results.find(
+            (row) => !validCharacteristics.has(String(row.CHAR_NUMBER || "").trim()),
+          );
+          if (invalidCharacteristic) {
+            connection.end();
+            res.status(400).json({
+              error: `Characteristic ${invalidCharacteristic.CHAR_NUMBER || "-"} is not in the associated inspection plan.`,
+            });
+            return;
+          }
+
+          for (const row of results) {
+            const charNumber = String(row.CHAR_NUMBER || "").trim();
+            const result = String(row.RESULT || "").trim();
+            const sampleSize =
+              row.SAMPLE_SIZE === "" ||
+              row.SAMPLE_SIZE === null ||
+              row.SAMPLE_SIZE === undefined
+                ? null
+                : Number.parseInt(row.SAMPLE_SIZE, 10);
+            if (
+              !charNumber ||
+              charNumber.length > 8 ||
+              !["Pending", "Pass", "Fail"].includes(result) ||
+              (sampleSize !== null &&
+                (!Number.isInteger(sampleSize) || sampleSize < 0))
+            ) {
+              connection.end();
+              res.status(400).json({
+                error: `Invalid sample size or characteristic: ${charNumber || "-"}.`,
+              });
+              return;
+            }
+          }
+
+          let index = 0;
+          const saveNext = () => {
+            if (index >= results.length) {
+              connection.end();
+              res.json({ success: true, saved: results.length });
+              return;
+            }
+
+            const row = results[index++];
+            const charNumber = String(row.CHAR_NUMBER || "").trim();
+            const sampleSize =
+              row.SAMPLE_SIZE === "" ||
+              row.SAMPLE_SIZE === null ||
+              row.SAMPLE_SIZE === undefined
+                ? null
+                : Number.parseInt(row.SAMPLE_SIZE, 10);
+            const result = String(row.RESULT).trim();
+
+            connection.query(
+              `INSERT INTO PRODUCT_PLAN_DATA_CHAR
+                 (PRODUCT_COLLECT_ID, CHAR_NUMBER, SAMPLE_SIZE, RESULT, CREATE_BY, MODIFIED_BY)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON DUPLICATE KEY UPDATE
+                 SAMPLE_SIZE = VALUES(SAMPLE_SIZE),
+                 RESULT = VALUES(RESULT),
+                 MODIFIED_BY = VALUES(MODIFIED_BY)`,
+              [collectId, charNumber, sampleSize, result, actor, actor],
+              (saveError) => {
+                if (saveError) {
+                  connection.end();
+                  console.error("Failed to save collection result:", saveError);
+                  res
+                    .status(500)
+                    .json({ error: "Failed to save collection results." });
+                  return;
+                }
+                saveNext();
+              },
+            );
+          };
+          saveNext();
+        },
+      );
+    },
+  );
+});
+
+router.post("/prod-plan-data/:collectId/close", (req, res) => {
+  const collectId = parseInt(req.params.collectId, 10);
+  if (!Number.isInteger(collectId) || collectId < 1) {
+    res.status(400).json({ error: "Invalid collection ID." });
+    return;
+  }
+
+  const connection = mysql.createConnection({
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASS,
+    port: 3306,
+    database: "quality",
+  });
+  const actor =
+    req.session?.user?.username ||
+    req.session?.user_id ||
+    req.user ||
+    req.body.closedBy ||
+    "SYSTEM";
+
+  connection.query(
+    `SELECT PRODUCT_COLLECT_ID, PRD_INSP_PLN_SYSID, CLOSED
+     FROM PRODUCT_PLAN_DATA
+     WHERE PRODUCT_COLLECT_ID = ?`,
+    [collectId],
+    (headerError, headers) => {
+      if (headerError || headers.length === 0) {
+        connection.end();
+        if (headerError) {
+          console.error("Failed to validate collection close:", headerError);
+          res.status(500).json({ error: "Failed to validate collection." });
+        } else {
+          res.status(404).json({ error: "Collection not found." });
+        }
+        return;
+      }
+
+      const header = headers[0];
+      if (header.CLOSED === "Y") {
+        connection.end();
+        res.status(409).json({ error: "This collection is already closed." });
+        return;
+      }
+      if (!header.PRD_INSP_PLN_SYSID) {
+        connection.end();
+        res.status(400).json({
+          error: "A collection cannot be closed without an inspection plan.",
+        });
+        return;
+      }
+
+      connection.query(
+        `SELECT pic.CHAR_NUMBER,
+                result.SAMPLE_SIZE,
+                result.RESULT
+         FROM PRD_INSP_PLN_CHR pic
+         LEFT JOIN PRODUCT_PLAN_DATA_CHAR result
+           ON result.PRODUCT_COLLECT_ID = ?
+          AND result.CHAR_NUMBER = pic.CHAR_NUMBER
+         WHERE pic.PRD_INSP_PLN_SYSID = ?`,
+        [collectId, header.PRD_INSP_PLN_SYSID],
+        (characteristicError, characteristics) => {
+          if (characteristicError) {
+            connection.end();
+            console.error(
+              "Failed to validate collection characteristics:",
+              characteristicError,
+            );
+            res.status(500).json({
+              error: "Failed to validate collection characteristics.",
+            });
+            return;
+          }
+          if (characteristics.length === 0) {
+            connection.end();
+            res
+              .status(400)
+              .json({ error: "The associated plan has no characteristics." });
+            return;
+          }
+
+          const incomplete = characteristics.filter(
+            (row) =>
+              row.SAMPLE_SIZE === null ||
+              row.SAMPLE_SIZE === undefined ||
+              !["Pass", "Fail"].includes(String(row.RESULT || "").trim()),
+          );
+          if (incomplete.length > 0) {
+            connection.end();
+            res.status(409).json({
+              error: `${incomplete.length} characteristic row(s) still need a sample size and a Pass or Fail result.`,
+              incompleteCharacteristics: incomplete.map(
+                (row) => row.CHAR_NUMBER,
+              ),
+            });
+            return;
+          }
+
+          connection.query(
+            `UPDATE PRODUCT_PLAN_DATA
+             SET CLOSED = 'Y',
+                 CLOSED_DATE = NOW(),
+                 MODIFIED_BY = ?,
+                 MODIFIED_DATE = NOW()
+             WHERE PRODUCT_COLLECT_ID = ?
+               AND (CLOSED IS NULL OR CLOSED <> 'Y')`,
+            [actor, collectId],
+            (closeError, result) => {
+              connection.end();
+              if (closeError) {
+                console.error("Failed to close collection:", closeError);
+                res
+                  .status(500)
+                  .json({ error: "Failed to close collection." });
+                return;
+              }
+              if (result.affectedRows === 0) {
+                res.status(409).json({
+                  error: "Collection was closed by another request.",
+                });
+                return;
+              }
+              res.json({ success: true, closedBy: actor });
+            },
+          );
+        },
+      );
+    },
+  );
+});
+
+// GET - List inspection plans, optionally narrowed by collection header fields
+router.get("/insp-plans", (req, res) => {
+  const productId = String(req.query.productId || "").trim();
+  const productRevLevel = String(req.query.productRevLevel || "").trim();
+  const operationNo = String(req.query.operationNo || "").trim();
+  const connection = mysql.createConnection({
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASS,
+    port: 3306,
+    database: "quality",
+  });
+
+  const conditions = [];
+  const values = [];
+  if (productId) {
+    conditions.push("PRODUCT_ID LIKE ?");
+    values.push(`%${productId}%`);
+  }
+  if (productRevLevel) {
+    conditions.push("PRODUCT_REV_LEVEL LIKE ?");
+    values.push(`%${productRevLevel}%`);
+  }
+  if (operationNo) {
+    conditions.push("OPERATION_NO LIKE ?");
+    values.push(`%${operationNo}%`);
+  }
+
+  const whereClause = conditions.length
+    ? `WHERE ${conditions.join(" AND ")}`
+    : "";
+  connection.query(
+    `SELECT PRD_INSP_PLN_SYSID, PRODUCT_ID, PRODUCT_REV_LEVEL,
+            OPERATION_NO, PLAN_NAME, PLAN_REV_LEVEL
+     FROM PRODUCT_INSP_PLAN
+     ${whereClause}
+     ORDER BY PRODUCT_ID, OPERATION_NO, PRODUCT_REV_LEVEL, PRD_INSP_PLN_SYSID`,
+    values,
+    (error, rows) => {
+      connection.end();
+      if (error) {
+        console.error("Failed to retrieve inspection plans:", error);
+        res.status(500).json({ error: "Failed to retrieve inspection plans." });
+        return;
+      }
+      res.json(rows || []);
+    },
+  );
 });
 
 // GET - Check if PRODUCT_INSP_PLAN exists with matching PRODUCT_ID and REVISION

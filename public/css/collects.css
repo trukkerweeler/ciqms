@@ -36,6 +36,181 @@
   margin: 8px 0 0 0 !important;
   padding: 0 !important;
   gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn-secondary {
+  background-color: #6c757d;
+  color: white;
+}
+
+.loaded-plan-number {
+  color: #666;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.loaded-plan-number.loaded {
+  color: #155724;
+}
+
+.plan-chooser-dialog {
+  min-width: 340px;
+}
+
+#inspection-plan-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+}
+
+#inspection-plan-form h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+
+#inspection-plan-form select {
+  min-height: 34px;
+}
+
+#inspection-plan-form .dialog-actions {
+  justify-content: flex-end;
+}
+
+.collection-detail-page {
+  padding: 16px;
+  overflow: auto;
+}
+
+.collection-back-link {
+  text-decoration: none;
+}
+
+.collection-detail-section {
+  margin-top: 14px;
+  padding: 14px;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.collection-detail-section h2 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+}
+
+.collection-header-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.collection-header-grid div {
+  display: flex;
+  flex-direction: column;
+}
+
+.collection-header-grid span {
+  color: #666;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.collection-header-grid strong {
+  margin-top: 3px;
+}
+
+.collection-inspection-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.collection-inspection-heading h2 {
+  margin: 0;
+}
+
+.collection-inspection-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.collection-close-button {
+  background-color: #dc3545;
+}
+
+.collection-inspection-actions button:disabled,
+.collection-results-table input:disabled,
+.collection-results-table select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.collection-results-scroll {
+  overflow-x: auto;
+}
+
+.collection-results-table {
+  width: 100%;
+  min-width: 900px;
+  table-layout: fixed;
+}
+
+.collection-results-table th:nth-child(1) {
+  width: 120px;
+  white-space: nowrap;
+}
+
+.collection-results-table th:nth-child(2) {
+  width: auto;
+}
+
+.collection-results-table th:nth-child(2),
+.collection-results-table td:nth-child(2) {
+  text-align: left;
+}
+
+.collection-results-table th:nth-child(3),
+.collection-results-table th:nth-child(4),
+.collection-results-table th:nth-child(5),
+.collection-results-table th:nth-child(6) {
+  width: 80px;
+}
+
+.collection-results-table th:nth-child(7) {
+  width: 95px;
+}
+
+.collection-results-table th:nth-child(8) {
+  width: 70px;
+}
+
+.collection-results-table th:nth-child(9) {
+  width: 105px;
+}
+
+.collection-results-table input,
+.collection-results-table select {
+  width: 100%;
+  min-width: 0;
+}
+
+.collection-save-status {
+  min-height: 18px;
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+
+.collection-save-status.success {
+  color: #155724;
+}
+
+.collection-save-status.error {
+  color: #721c24;
 }
 
 /* Input styles for uppercase text */

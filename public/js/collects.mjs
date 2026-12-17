@@ -132,6 +132,32 @@ document.addEventListener("DOMContentLoaded", async () => {
   const createProductPlanDialog = document.querySelector(
     "[create-product-plan-dialog]",
   );
+  const inspectionPlanDialog = document.getElementById("inspection-plan-dialog");
+  const inspectionPlanSelect = document.getElementById(
+    "inspection-plan-select",
+  );
+
+  function clearLoadedPlan() {
+    document.getElementById("inspection-plan-id").value = "";
+    document.getElementById("inspection-plan-revision").value = "";
+    const display = document.getElementById("loaded-plan-number");
+    display.textContent = "No plan loaded (optional)";
+    display.classList.remove("loaded");
+  }
+
+  function setLoadedPlan(plan) {
+    document.getElementById("inspection-plan-id").value =
+      plan.PRD_INSP_PLN_SYSID;
+    document.getElementById("inspection-plan-revision").value =
+      plan.PLAN_REV_LEVEL || "";
+    document.getElementById("product-id").value = plan.PRODUCT_ID || "";
+    document.getElementById("product-rev-level").value =
+      plan.PRODUCT_REV_LEVEL || "";
+    document.getElementById("operation-no").value = plan.OPERATION_NO || "";
+    const display = document.getElementById("loaded-plan-number");
+    display.textContent = `Plan ${formatIdForDisplay(plan.PRD_INSP_PLN_SYSID)} loaded`;
+    display.classList.add("loaded");
+  }
 
   // Load active people into the ASSIGNED_TO dropdown
   async function populateAssignedToOptions() {
@@ -212,6 +238,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (id && productIdField) {
         productIdField.value = id;
       }
+      clearLoadedPlan();
 
       // Set Collection Date to today
       if (collectionDateField) {
@@ -448,7 +475,10 @@ document.addEventListener("DOMContentLoaded", async () => {
               td.textContent = val === "I" ? "Internal" : "Passed";
             } else if (field === "PRODUCT_COLLECT_ID") {
               // Format ID fields with zero-padding to 7 digits
-              td.textContent = formatIdForDisplay(val);
+              const link = document.createElement("a");
+              link.href = `collect.html?id=${encodeURIComponent(val)}`;
+              link.textContent = formatIdForDisplay(val);
+              td.appendChild(link);
             } else if (field.toLowerCase().endsWith("date") && record[field]) {
               const date = new Date(record[field]);
               if (!isNaN(date)) {
@@ -496,6 +526,98 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (createProductPlanDialog) {
         createProductPlanDialog.close();
       }
+      clearLoadedPlan();
+    });
+  }
+
+  ["product-id", "product-rev-level", "operation-no"].forEach((fieldId) => {
+    const field = document.getElementById(fieldId);
+    if (field) {
+      field.addEventListener("input", clearLoadedPlan);
+    }
+  });
+
+  const chooseInspectionPlan = document.getElementById(
+    "choose-inspection-plan",
+  );
+  if (chooseInspectionPlan) {
+    chooseInspectionPlan.addEventListener("click", async () => {
+      const productId = document.getElementById("product-id").value.trim();
+      const productRevLevel = document
+        .getElementById("product-rev-level")
+        .value.trim();
+      const operationNo = document.getElementById("operation-no").value.trim();
+
+      chooseInspectionPlan.disabled = true;
+      try {
+        const query = new URLSearchParams();
+        if (productId) query.set("productId", productId);
+        if (productRevLevel) query.set("productRevLevel", productRevLevel);
+        if (operationNo) query.set("operationNo", operationNo);
+        const response = await fetch(
+          `${apiUrl}/collect/insp-plans${query.size ? `?${query}` : ""}`,
+        );
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({}));
+          throw new Error(error.error || "Failed to load inspection plans");
+        }
+
+        const plans = await response.json();
+        if (!plans.length) {
+          alert(
+            "No inspection plans matched the current fields. Clear one or more fields and try again.",
+          );
+          return;
+        }
+
+        inspectionPlanSelect.innerHTML =
+          '<option value="">-- Select Plan --</option>';
+        plans.forEach((plan) => {
+          const option = document.createElement("option");
+          option.value = plan.PRD_INSP_PLN_SYSID;
+          option.dataset.plan = JSON.stringify(plan);
+          const revision = plan.PLAN_REV_LEVEL
+            ? `, Rev ${plan.PLAN_REV_LEVEL}`
+            : "";
+          option.textContent = `${formatIdForDisplay(plan.PRD_INSP_PLN_SYSID)} - ${plan.PRODUCT_ID} / ${plan.PRODUCT_REV_LEVEL || "-"} / ${plan.OPERATION_NO}${plan.PLAN_NAME ? ` - ${plan.PLAN_NAME}` : ""}${revision}`;
+          inspectionPlanSelect.appendChild(option);
+        });
+
+        if (plans.length === 1) {
+          inspectionPlanSelect.value = plans[0].PRD_INSP_PLN_SYSID;
+        }
+        inspectionPlanDialog.showModal();
+      } catch (error) {
+        console.error("Error loading inspection plans:", error);
+        alert(error.message);
+      } finally {
+        chooseInspectionPlan.disabled = false;
+      }
+    });
+  }
+
+  const inspectionPlanForm = document.getElementById("inspection-plan-form");
+  if (inspectionPlanForm) {
+    inspectionPlanForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const selectedOption =
+        inspectionPlanSelect.options[inspectionPlanSelect.selectedIndex];
+      if (!selectedOption?.dataset.plan) {
+        inspectionPlanSelect.focus();
+        return;
+      }
+
+      setLoadedPlan(JSON.parse(selectedOption.dataset.plan));
+      inspectionPlanDialog.close();
+    });
+  }
+
+  const cancelInspectionPlan = document.getElementById(
+    "cancel-inspection-plan",
+  );
+  if (cancelInspectionPlan) {
+    cancelInspectionPlan.addEventListener("click", () => {
+      inspectionPlanDialog.close();
     });
   }
 
@@ -524,6 +646,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         alert("Collection Date is required.");
         return;
       }
+      if (!data.LOT_SIZE || Number.parseInt(data.LOT_SIZE, 10) < 1) {
+        alert("Lot Size is required and must be at least 1.");
+        return;
+      }
 
       // Validate ASSIGNED_TO field - no spaces allowed
       if (data.ASSIGNED_TO && data.ASSIGNED_TO.includes(" ")) {
@@ -536,7 +662,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       // Check if PRODUCT_INSP_PLAN exists with matching PRODUCT_ID, PRODUCT_REV_LEVEL, and OPERATION_NO
       try {
         const inspPlanResponse = await fetch(
-          `${apiUrl}/collect/insp-plan/${data.PRODUCT_ID}/${data.PRODUCT_REV_LEVEL}/${data.OPERATION_NO}`,
+          `${apiUrl}/collect/insp-plan/${encodeURIComponent(data.PRODUCT_ID)}/${encodeURIComponent(data.PRODUCT_REV_LEVEL)}/${encodeURIComponent(data.OPERATION_NO)}`,
         );
 
         if (!inspPlanResponse.ok) {
@@ -548,13 +674,26 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
         } else {
           const inspPlanData = await inspPlanResponse.json();
-          if (!inspPlanData || inspPlanData.length === 0) {
+          const matchingPlans = Array.isArray(inspPlanData.records)
+            ? inspPlanData.records
+            : [];
+          if (!matchingPlans.length) {
             const proceedAnyway = confirm(
               `No matching Inspection Plan found for:\n\nProduct ID: ${data.PRODUCT_ID}\nProduct Rev Level: ${data.PRODUCT_REV_LEVEL}\nOperation No: ${data.OPERATION_NO}\n\nDo you want to save anyway?`,
             );
             if (!proceedAnyway) {
               return;
             }
+          } else if (
+            data.PRD_INSP_PLN_SYSID &&
+            !matchingPlans.some(
+              (plan) =>
+                String(plan.PRD_INSP_PLN_SYSID) ===
+                String(data.PRD_INSP_PLN_SYSID),
+            )
+          ) {
+            alert("Choose a matching inspection plan before creating the collect.");
+            return;
           }
         }
       } catch (error) {
@@ -610,7 +749,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       })
         .then(async (response) => {
           const responseText = await response.text();
-          let result = null;
+          let result;
 
           try {
             result = responseText ? JSON.parse(responseText) : null;
@@ -638,6 +777,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             // Clear the form for next entry
             myForm.reset();
+            clearLoadedPlan();
 
             // Immediately add the new record to the table display
             displayNewRecord(result.record);

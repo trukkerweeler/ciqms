@@ -122,6 +122,35 @@
   font-size: 0.9rem;
 }
 
+.characteristics-selection-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.characteristics-selection-header label {
+  margin: 0 !important;
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+#select-all-characteristics {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 3px;
+  background: #6c757d;
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#select-all-characteristics:hover {
+  background: #5a6268;
+}
+
 #characteristics-list {
   flex: 1;
   overflow-y: auto;
