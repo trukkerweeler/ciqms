@@ -38,6 +38,19 @@ const requiredOperationByDefinition = {
 };
 let resolvedUserName = "";
 
+function showSavedSplash(message) {
+  const splash = document.createElement("div");
+  splash.className = "save-splash";
+  splash.setAttribute("role", "status");
+  splash.textContent = message;
+  document.body.appendChild(splash);
+
+  setTimeout(() => {
+    splash.classList.add("save-splash-hide");
+    setTimeout(() => splash.remove(), 250);
+  }, 2500);
+}
+
 function collectStepValues(definition) {
   const rows = [];
   definition.steps.forEach((step, stepIndex) => {
@@ -209,6 +222,10 @@ function parseWorkOrder(value) {
     job: text.slice(0, separatorIndex).trim(),
     suffix: text.slice(separatorIndex + 1).trim().padStart(3, "0"),
   };
+}
+
+function isValidWorkOrder(value) {
+  return /^\d{6}-\d{3}$/.test(String(value || "").trim());
 }
 
 async function populateUserDefaults() {
@@ -443,6 +460,16 @@ if (!form) {
       const definition = specialProcessFormDefinitions[form.definitionId];
       const data = new FormData(formEl);
       const values = Object.fromEntries(data.entries());
+      if (!isValidWorkOrder(values.workOrder)) {
+        const workOrderInput = document.getElementById("workOrder");
+        window.alert("Work Order must use the ######-### format.");
+        workOrderInput?.focus();
+        workOrderInput?.setCustomValidity(
+          "Work Order must use the ######-### format.",
+        );
+        workOrderInput?.reportValidity();
+        return;
+      }
       const [erpOperationCode = "", erpOperationSeq = ""] = String(
         values.erpOperation || "",
       ).split("|");
@@ -489,6 +516,7 @@ if (!form) {
           Part Number: ${values.partNumber || "—"}<br />
           Record ID: ${savedInstanceId || "—"}
         `;
+        showSavedSplash("Saved");
 
         formEl.reset();
         if (technicianSelect) {
@@ -542,8 +570,16 @@ if (woLookupBtn) {
   woLookupBtn.addEventListener("click", async () => {
     const raw = document.getElementById("workOrder")?.value?.trim();
     const partInput = document.getElementById("partNumber");
+    const workOrderInput = document.getElementById("workOrder");
     if (!raw) {
       partInput && (partInput.placeholder = "Enter a work order first");
+      return;
+    }
+    if (!isValidWorkOrder(raw)) {
+      workOrderInput?.setCustomValidity(
+        "Work Order must use the ######-### format.",
+      );
+      workOrderInput?.reportValidity();
       return;
     }
     woLookupBtn.disabled = true;
@@ -625,3 +661,7 @@ if (woLookupBtn) {
     }
   });
 }
+
+document.getElementById("workOrder")?.addEventListener("input", (event) => {
+  event.target.setCustomValidity("");
+});

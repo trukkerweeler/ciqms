@@ -13,6 +13,29 @@ function createDbConnection() {
   });
 }
 
+function validateCharacteristicType(connection, type, callback) {
+  if (!type) {
+    callback(null);
+    return;
+  }
+
+  connection.query(
+    "SELECT PRD_CHAR_TYPE FROM PRD_CHAR_TYPE WHERE PRD_CHAR_TYPE = ?",
+    [type],
+    (err, rows) => {
+      if (err) {
+        callback(err);
+        return;
+      }
+      if (rows.length === 0) {
+        callback(new Error("TYPE must be selected from the available values"));
+        return;
+      }
+      callback(null);
+    },
+  );
+}
+
 // GET /product-char/nextId - Get next CHAR_NO for a specific product
 router.get("/nextId", (req, res) => {
   const productId = req.query.productId;
@@ -208,6 +231,22 @@ router.post("/", (req, res) => {
 
 // Helper function to perform the insert
 function performInsert(connection, req, res) {
+  validateCharacteristicType(connection, req.body.TYPE, (validationError) => {
+    if (validationError) {
+      connection.end();
+      const status = validationError.message.startsWith("TYPE must")
+        ? 400
+        : 500;
+      res
+        .status(status)
+        .json({ error: validationError.message || "Failed to validate TYPE" });
+      return;
+    }
+    performValidatedInsert(connection, req, res);
+  });
+}
+
+function performValidatedInsert(connection, req, res) {
   // First, get the next CHAR_NO for this product
   const nextIdQuery =
     "SELECT MAX(CAST(CHAR_NO AS UNSIGNED)) as maxCharNo FROM PRODUCT_CHAR WHERE PRODUCT_ID = ?";
@@ -250,7 +289,7 @@ function performInsert(connection, req, res) {
       req.body.ISSUE_DATE || null,
       req.body.STANDARD_TYPE || null,
       req.body.VARIABLE_STANDARD || null,
-      req.body.UNITS || null,
+      req.body.UNITS ? String(req.body.UNITS).trim().toUpperCase() || null : null,
       req.body.NOMINAL || null,
       req.body.LOWER || null,
       req.body.UPPER || null,
@@ -310,7 +349,24 @@ router.put("/:productId/:charNo", (req, res) => {
       return;
     }
 
-    const updateQuery = `
+    validateCharacteristicType(connection, req.body.TYPE, (validationError) => {
+      if (validationError) {
+        connection.end();
+        const status = validationError.message.startsWith("TYPE must")
+          ? 400
+          : 500;
+        res
+          .status(status)
+          .json({ error: validationError.message || "Failed to validate TYPE" });
+        return;
+      }
+      updateCharacteristic(connection, req, res, productId, charNo);
+    });
+  });
+});
+
+function updateCharacteristic(connection, req, res, productId, charNo) {
+  const updateQuery = `
       UPDATE PRODUCT_CHAR SET
         DRAWING_NO = ?,
         INSP_PLAN_EQUIP_ID = ?,
@@ -345,9 +401,9 @@ router.put("/:productId/:charNo", (req, res) => {
         MODIFIED_BY = ?,
         MODIFIED_DATE = NOW()
       WHERE PRODUCT_ID = ? AND CHAR_NO = ?
-    `;
+  `;
 
-    const values = [
+  const values = [
       req.body.DRAWING_NO || null,
       req.body.INSP_PLAN_EQUIP_ID || null,
       req.body.NAME || null,
@@ -356,7 +412,7 @@ router.put("/:productId/:charNo", (req, res) => {
       req.body.ISSUE_DATE || null,
       req.body.STANDARD_TYPE || null,
       req.body.VARIABLE_STANDARD || null,
-      req.body.UNITS || null,
+      req.body.UNITS ? String(req.body.UNITS).trim().toUpperCase() || null : null,
       req.body.NOMINAL || null,
       req.body.LOWER || null,
       req.body.UPPER || null,
@@ -381,29 +437,28 @@ router.put("/:productId/:charNo", (req, res) => {
       req.body.MODIFIED_BY || "SYSTEM",
       productId,
       charNo,
-    ];
+  ];
 
-    connection.query(updateQuery, values, (err, result) => {
-      connection.end();
+  connection.query(updateQuery, values, (err, result) => {
+    connection.end();
 
-      if (err) {
-        res.status(500).json({ error: "Failed to update characteristic" });
-        return;
-      }
+    if (err) {
+      res.status(500).json({ error: "Failed to update characteristic" });
+      return;
+    }
 
-      if (result.affectedRows === 0) {
-        res.status(404).json({ error: "Characteristic not found" });
-        return;
-      }
+    if (result.affectedRows === 0) {
+      res.status(404).json({ error: "Characteristic not found" });
+      return;
+    }
 
-      res.json({
-        success: true,
-        message: "Characteristic updated successfully",
-        PRODUCT_ID: productId,
-        CHAR_NO: charNo,
-      });
+    res.json({
+      success: true,
+      message: "Characteristic updated successfully",
+      PRODUCT_ID: productId,
+      CHAR_NO: charNo,
     });
   });
-});
+}
 
 module.exports = router;

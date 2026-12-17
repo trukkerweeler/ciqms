@@ -30,6 +30,10 @@
                   id="workOrder"
                   name="workOrder"
                   required
+                  pattern="\d{6}-\d{3}"
+                  maxlength="10"
+                  inputmode="numeric"
+                  title="Enter the work order as ######-###"
                   placeholder="e.g. 123456-000"
                   style="width: 100%"
                 />
@@ -72,7 +76,7 @@
                     type="number"
                     min="0"
                     required
-                    style="width: 60px"
+                    style="width: 82px"
                   />
                 </div>
                 <div class="field">
@@ -83,7 +87,7 @@
                     type="number"
                     min="0"
                     required
-                    style="width: 60px"
+                    style="width: 82px"
                   />
                 </div>
               </div>

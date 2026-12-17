@@ -263,6 +263,11 @@ async function handleSave(req, res) {
       .status(400)
       .json({ error: "formDefinitionId and workOrderRaw are required" });
   }
+  if (!/^\d{6}-\d{3}$/.test(String(payload.workOrderRaw).trim())) {
+    return res.status(400).json({
+      error: "workOrderRaw must use the ######-### format",
+    });
+  }
 
   const erpOperationCode = String(payload.erpOperationCode || "").trim();
   const erpOperationSeq = String(payload.erpOperationSeq || "").trim();

@@ -283,7 +283,7 @@ function renderCharacteristics() {
       <thead>
         <tr>
           <th>Char No</th>
-          <th>Name</th>
+          <th>Characteristic Name</th>
           <th>Type</th>
           <th>Nominal</th>
           <th>Lower</th>
@@ -781,7 +781,7 @@ export async function saveEditCharacteristic() {
     UPPER: upper,
     NAME: name || null,
     TYPE: type || null,
-    UNITS: units || null,
+    UNITS: units ? units.toUpperCase() : null,
     SIGNIFICAT_DIGITS: sigDigs,
     MODIFIED_BY: currentUser?.name || "SYSTEM",
   };
@@ -888,7 +888,8 @@ export async function saveCharacteristic() {
     const el = document.getElementById(field);
     if (el) {
       const value = el.value.trim();
-      data[field] = value || null;
+      data[field] =
+        field === "UNITS" && value ? value.toUpperCase() : value || null;
     }
   }
 

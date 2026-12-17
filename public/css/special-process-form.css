@@ -245,3 +245,37 @@ textarea {
   border: 1px solid #86efac;
   border-radius: 6px;
 }
+
+.save-splash {
+  position: fixed;
+  top: 22px;
+  right: 22px;
+  z-index: 10000;
+  padding: 14px 24px;
+  border-radius: 6px;
+  background: #2e7d32;
+  color: white;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+  font-size: 16px;
+  font-weight: 700;
+  animation: save-splash-in 0.2s ease-out;
+}
+
+.save-splash-hide {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+
+@keyframes save-splash-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
