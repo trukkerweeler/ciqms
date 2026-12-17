@@ -4,6 +4,7 @@ loadHeaderFooter();
 
 let collectionId = null;
 let currentUser = null;
+let collectionHeader = null;
 
 function escapeHtml(value) {
   const element = document.createElement("div");
@@ -33,6 +34,7 @@ function formatSpecificationValue(value, decimalPlaces) {
 }
 
 function renderHeader(header) {
+  collectionHeader = header;
   document.getElementById("collection-title").textContent =
     `Collection ${formatId(header.PRODUCT_COLLECT_ID)}`;
   document.getElementById("collection-header").innerHTML = `
@@ -42,6 +44,9 @@ function renderHeader(header) {
       <div><span>Product Revision</span><strong>${escapeHtml(header.PRODUCT_REV_LEVEL || "-")}</strong></div>
       <div><span>Operation</span><strong>${escapeHtml(header.OPERATION_NO || "-")}</strong></div>
       <div><span>Lot Number</span><strong>${escapeHtml(header.LOT_NUMBER || "-")}</strong></div>
+      <div><span>Lot Size</span><strong>${escapeHtml(header.LOT_SIZE ?? "-")}</strong></div>
+      <div><span>Accepted</span><strong>${escapeHtml(header.ACCEPTED ?? "-")}</strong></div>
+      <div><span>Rejected</span><strong>${escapeHtml(header.REJECTED ?? "-")}</strong></div>
       <div><span>Collection Date</span><strong>${escapeHtml(formatDate(header.COLLECTION_DATE))}</strong></div>
       <div><span>Inspection Plan</span><strong>${escapeHtml(header.PRD_INSP_PLN_SYSID ? formatId(header.PRD_INSP_PLN_SYSID) : "No plan associated")}</strong></div>
       <div><span>Plan Name</span><strong>${escapeHtml(header.PLAN_NAME || "-")}</strong></div>
@@ -188,6 +193,44 @@ async function saveResults() {
   }
 }
 
+function isCloseBalanceValid() {
+  const accepted = Number.parseInt(
+    document.getElementById("close-accepted").value,
+    10,
+  );
+  const rejected = Number.parseInt(
+    document.getElementById("close-rejected").value,
+    10,
+  );
+  const lotSize = Number.parseInt(collectionHeader?.LOT_SIZE, 10);
+  return (
+    Number.isInteger(accepted) &&
+    Number.isInteger(rejected) &&
+    accepted >= 0 &&
+    rejected >= 0 &&
+    Number.isInteger(lotSize) &&
+    accepted + rejected === lotSize
+  );
+}
+
+function updateCloseBalanceStatus() {
+  const status = document.getElementById("close-balance-status");
+  const accepted = Number.parseInt(
+    document.getElementById("close-accepted").value,
+    10,
+  );
+  const rejected = Number.parseInt(
+    document.getElementById("close-rejected").value,
+    10,
+  );
+  const lotSize = Number.parseInt(collectionHeader?.LOT_SIZE, 10);
+  const valid = isCloseBalanceValid();
+  status.textContent = valid
+    ? "Accepted + Rejected = Lot Size"
+    : `Current total: ${accepted + rejected || 0}; required: ${lotSize || "-"}`;
+  status.className = `collection-save-status ${valid ? "balance-match" : "balance-mismatch"}`;
+}
+
 async function saveCurrentResults() {
   const rows = Array.from(
     document.querySelectorAll(".collection-results-table tbody tr"),
@@ -249,17 +292,48 @@ async function initialize() {
 
 document.addEventListener("DOMContentLoaded", initialize);
 
+document
+  .getElementById("close-collection-form")
+  .addEventListener("submit", (event) => {
+    event.preventDefault();
+    confirmCloseCollection();
+  });
+document
+  .getElementById("cancel-close-collection")
+  .addEventListener("click", () => {
+    document.getElementById("close-collection-dialog").close();
+  });
+["close-accepted", "close-rejected"].forEach((fieldId) => {
+  document.getElementById(fieldId).addEventListener("input", updateCloseBalanceStatus);
+});
+
 async function closeCollection() {
-  if (
-    !window.confirm(
-      "Close this collection? After closing, inspection results cannot be edited.",
-    )
-  ) {
+  document.getElementById("close-accepted").value =
+    collectionHeader?.ACCEPTED ?? 0;
+  document.getElementById("close-rejected").value =
+    collectionHeader?.REJECTED ?? 0;
+  document.getElementById("close-lot-size").textContent =
+    `Lot Size: ${collectionHeader?.LOT_SIZE ?? "-"}`;
+  updateCloseBalanceStatus();
+  document.getElementById("close-collection-dialog").showModal();
+}
+
+async function confirmCloseCollection() {
+  const status = document.getElementById("collection-save-status");
+  const button = document.getElementById("close-collection");
+  const accepted = Number.parseInt(
+    document.getElementById("close-accepted").value,
+    10,
+  );
+  const rejected = Number.parseInt(
+    document.getElementById("close-rejected").value,
+    10,
+  );
+  if (!isCloseBalanceValid()) {
+    updateCloseBalanceStatus();
     return;
   }
 
-  const status = document.getElementById("collection-save-status");
-  const button = document.getElementById("close-collection");
   button.disabled = true;
   status.textContent = "Closing collection...";
   status.className = "collection-save-status";
@@ -272,7 +346,7 @@ async function closeCollection() {
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ closedBy: currentUser }),
+        body: JSON.stringify({ accepted, rejected, closedBy: currentUser }),
       },
     );
     const result = await response.json().catch(() => ({}));

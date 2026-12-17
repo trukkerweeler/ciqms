@@ -23,6 +23,49 @@
       <section id="collection-inspection" class="collection-detail-section">
         <div class="loading">Loading inspection information...</div>
       </section>
+
+      <dialog id="close-collection-dialog" class="dialog">
+        <form id="close-collection-form">
+          <h2>Close Collection</h2>
+          <div class="collection-close-summary">
+            <strong id="close-lot-size">Lot Size: -</strong>
+            <span>
+              Accepted and rejected quantities must equal the lot size.
+            </span>
+          </div>
+          <label for="close-accepted">Accepted:</label>
+          <input
+            type="number"
+            id="close-accepted"
+            name="accepted"
+            min="0"
+            step="1"
+            required
+          />
+          <label for="close-rejected">Rejected:</label>
+          <input
+            type="number"
+            id="close-rejected"
+            name="rejected"
+            min="0"
+            step="1"
+            required
+          />
+          <div id="close-balance-status" class="collection-save-status"></div>
+          <div class="dialog-actions">
+            <button type="submit" class="button collection-close-button">
+              Confirm Close
+            </button>
+            <button
+              type="button"
+              id="cancel-close-collection"
+              class="btn btn-cancel"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </dialog>
     </main>
     <footer id="footer"></footer>
     <script type="module" src="js/collect.mjs"></script>

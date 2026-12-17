@@ -528,6 +528,8 @@ router.put("/prod-plan-data/:collectId/results", (req, res) => {
 
 router.post("/prod-plan-data/:collectId/close", (req, res) => {
   const collectId = parseInt(req.params.collectId, 10);
+  const accepted = Number.parseInt(req.body.accepted, 10);
+  const rejected = Number.parseInt(req.body.rejected, 10);
   if (!Number.isInteger(collectId) || collectId < 1) {
     res.status(400).json({ error: "Invalid collection ID." });
     return;
@@ -548,7 +550,7 @@ router.post("/prod-plan-data/:collectId/close", (req, res) => {
     "SYSTEM";
 
   connection.query(
-    `SELECT PRODUCT_COLLECT_ID, PRD_INSP_PLN_SYSID, CLOSED
+    `SELECT PRODUCT_COLLECT_ID, PRD_INSP_PLN_SYSID, CLOSED, LOT_SIZE
      FROM PRODUCT_PLAN_DATA
      WHERE PRODUCT_COLLECT_ID = ?`,
     [collectId],
@@ -565,6 +567,19 @@ router.post("/prod-plan-data/:collectId/close", (req, res) => {
       }
 
       const header = headers[0];
+      if (
+        !Number.isInteger(accepted) ||
+        !Number.isInteger(rejected) ||
+        accepted < 0 ||
+        rejected < 0 ||
+        accepted + rejected !== Number(header.LOT_SIZE)
+      ) {
+        connection.end();
+        res.status(400).json({
+          error: "Accepted plus Rejected must equal the collection Lot Size.",
+        });
+        return;
+      }
       if (header.CLOSED === "Y") {
         connection.end();
         res.status(409).json({ error: "This collection is already closed." });
@@ -629,11 +644,13 @@ router.post("/prod-plan-data/:collectId/close", (req, res) => {
             `UPDATE PRODUCT_PLAN_DATA
              SET CLOSED = 'Y',
                  CLOSED_DATE = NOW(),
+                 ACCEPTED = ?,
+                 REJECTED = ?,
                  MODIFIED_BY = ?,
                  MODIFIED_DATE = NOW()
              WHERE PRODUCT_COLLECT_ID = ?
                AND (CLOSED IS NULL OR CLOSED <> 'Y')`,
-            [actor, collectId],
+            [accepted, rejected, actor, collectId],
             (closeError, result) => {
               connection.end();
               if (closeError) {
