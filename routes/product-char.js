@@ -1,6 +1,8 @@
 const express = require("express");
 const mysql = require("mysql2");
 const router = express.Router();
+const DEFAULT_DIMENSIONAL_SAMPLING_PLAN = "Z14I65";
+const DEFAULT_DIMENSIONAL_TYPES = new Set(["LEN", "ID", "OD"]);
 
 // Helper to create database connection
 function createDbConnection() {
@@ -17,6 +19,20 @@ function validateCharacteristicType(connection, type, callback) {
   if (!type) {
     callback(null);
     return;
+  }
+
+  function resolveSamplingPlanId(type, samplingPlanId) {
+    const explicitPlan = String(samplingPlanId || "")
+      .trim()
+      .toUpperCase();
+    if (explicitPlan) return explicitPlan;
+    return DEFAULT_DIMENSIONAL_TYPES.has(
+      String(type || "")
+        .trim()
+        .toUpperCase(),
+    )
+      ? DEFAULT_DIMENSIONAL_SAMPLING_PLAN
+      : null;
   }
 
   connection.query(
@@ -310,7 +326,7 @@ function performValidatedInsert(connection, req, res) {
       req.body.INSP_PLAN_FREQ || null,
       req.body.INSP_PLAN_CHART_BY || null,
       req.body.SIGNIFICAT_DIGITS || null,
-      req.body.SAMP_PLAN_ID || null,
+      resolveSamplingPlanId(req.body.TYPE, req.body.SAMP_PLAN_ID),
       req.body.CREATE_BY || "SYSTEM",
     ];
 
@@ -433,7 +449,7 @@ function updateCharacteristic(connection, req, res, productId, charNo) {
       req.body.INSP_PLAN_FREQ || null,
       req.body.INSP_PLAN_CHART_BY || null,
       req.body.SIGNIFICAT_DIGITS || null,
-      req.body.SAMP_PLAN_ID || null,
+      resolveSamplingPlanId(req.body.TYPE, req.body.SAMP_PLAN_ID),
       req.body.MODIFIED_BY || "SYSTEM",
       productId,
       charNo,

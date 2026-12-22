@@ -153,6 +153,26 @@
       .btn-remove:hover {
         background-color: #c82333;
       }
+      .btn-save {
+        margin-right: 5px;
+        background-color: #007bff;
+        color: white;
+      }
+      .btn-save:hover {
+        background-color: #0069d9;
+      }
+      .characteristics-table input,
+      .characteristics-table select {
+        width: 100%;
+        min-width: 120px;
+        padding: 5px 6px;
+        box-sizing: border-box;
+      }
+      .row-status {
+        margin-top: 4px;
+        color: #666;
+        font-size: 10px;
+      }
     </style>
   </head>
   <body>
@@ -177,13 +197,15 @@
                 <tr>
                   <th>Characteristic No</th>
                   <th>Characteristic Name</th>
+                  <th>Type</th>
+                  <th>Sampling Plan</th>
                   <th>Sample Size</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="characteristics-body">
                 <tr>
-                  <td colspan="4" class="empty-message">Loading...</td>
+                  <td colspan="6" class="empty-message">Loading...</td>
                 </tr>
               </tbody>
             </table>

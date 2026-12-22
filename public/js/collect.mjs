@@ -98,6 +98,7 @@ function renderCharacteristics(characteristics, hasPlan, isClosed) {
             <th>Lower</th>
             <th>Upper</th>
             <th>Units</th>
+            <th>Sample Plan</th>
             <th>Planned Sample</th>
             <th>Sample Size</th>
             <th>Tool ID</th>
@@ -115,14 +116,15 @@ function renderCharacteristics(characteristics, hasPlan, isClosed) {
                   <td>${escapeHtml(formatSpecificationValue(characteristic.LOWER, characteristic.SIGNIFICAT_DIGITS))}</td>
                   <td>${escapeHtml(formatSpecificationValue(characteristic.UPPER, characteristic.SIGNIFICAT_DIGITS))}</td>
                   <td>${escapeHtml(characteristic.UNITS || "-")}</td>
-                  <td>${escapeHtml(characteristic.PLANNED_SAMPLE_SIZE ?? "-")}</td>
+                  <td>${escapeHtml(characteristic.SAMPLE_PLAN_ID || "-")}</td>
+                  <td>${escapeHtml(characteristic.CALCULATED_SAMPLE_SIZE ?? characteristic.PLANNED_SAMPLE_SIZE ?? "-")}</td>
                   <td>
                     <input
                       class="collection-sample-size"
                       type="number"
                       min="0"
                       step="1"
-                      value="${escapeHtml(characteristic.SAMPLE_SIZE ?? characteristic.PLANNED_SAMPLE_SIZE ?? "")}"
+                      value="${escapeHtml(characteristic.SAMPLE_SIZE ?? characteristic.CALCULATED_SAMPLE_SIZE ?? characteristic.PLANNED_SAMPLE_SIZE ?? "")}"
                       ${isClosed ? "disabled" : ""}
                     />
                   </td>

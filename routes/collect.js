@@ -195,47 +195,122 @@ router.post("/prod-plan-data", (req, res) => {
 
       const insertCollection = () => {
         values[3] = resolvedPlanRevision;
-        connection.query(query, values, (err, result) => {
-          if (err) {
-            console.error("Error inserting PRODUCT_PLAN_DATA: " + err);
-            res.status(500).json({
-              success: false,
-              error: "Failed to insert record: " + err.message,
-            });
+        connection.beginTransaction((transactionError) => {
+          if (transactionError) {
             connection.end();
+            console.error(
+              "Failed to start collection transaction:",
+              transactionError,
+            );
+            res.status(500).json({ error: "Failed to create collection." });
             return;
           }
 
-          // Get the auto-generated ID
-          const PRODUCT_COLLECT_ID = result.insertId
-            .toString()
-            .padStart(7, "0");
+          connection.query(query, values, (insertError, result) => {
+            if (insertError) {
+              connection.rollback(() => connection.end());
+              console.error("Error inserting PRODUCT_PLAN_DATA:", insertError);
+              res.status(500).json({
+                success: false,
+                error: "Failed to insert record: " + insertError.message,
+              });
+              return;
+            }
 
-          // Return the full saved record so frontend can display it immediately
-          res.json({
-            success: true,
-            record: {
-              PRODUCT_COLLECT_ID,
-              PRD_INSP_PLN_SYSID,
-              PRODUCT_ID,
-              PRODUCT_REV_LEVEL,
-              PLAN_REV_LEVEL: resolvedPlanRevision,
-              OPERATION_NO,
-              COLLECTION_DATE,
-              PO_NUMBER,
-              LOT_NUMBER,
-              LOT_SIZE,
-              ASSIGNED_TO,
-              DUE_DATE,
-              ACCEPTED,
-              REJECTED,
-              NCM_ID,
-              CREATE_BY,
-              CREATE_DATE,
-            },
+            const PRODUCT_COLLECT_ID = result.insertId
+              .toString()
+              .padStart(7, "0");
+            const sampleSizeInsert = `
+              INSERT INTO PRODUCT_PLAN_DATA_CHAR
+                (PRODUCT_COLLECT_ID, CHAR_NUMBER, SAMPLE_SIZE, DEVICE_ID,
+                 RESULT, CREATE_BY, MODIFIED_BY)
+              SELECT ?, pic.CHAR_NUMBER,
+                     LEAST(CAST(? AS UNSIGNED), CAST(samp_lot.SAMPLE_SIZE AS UNSIGNED)),
+                     pic.DEVICE_ID, 'Pending', ?, ?
+              FROM PRD_INSP_PLN_CHR pic
+              JOIN PRODUCT_CHAR pc
+                ON pc.PRODUCT_ID = ?
+               AND pc.CHAR_NO = pic.CHAR_NUMBER
+              JOIN SAMPLING_PLAN sp
+                ON sp.SAMP_PLAN_ID = COALESCE(
+                  NULLIF(pic.SAMP_PLAN_ID, ''),
+                  NULLIF(pic.SAMPLING_PLAN, ''),
+                  NULLIF(pc.SAMP_PLAN_ID, ''),
+                  NULLIF(pc.INSP_PLN_SAMP_PLAN, '')
+                )
+              JOIN SAMP_SIZE_LOT samp_lot
+                ON samp_lot.SAMP_SZ_LOT_SYSID = (
+                  SELECT matching.SAMP_SZ_LOT_SYSID
+                  FROM SAMP_SIZE_LOT matching
+                  WHERE matching.SAMP_PLAN_ID = sp.SAMP_PLAN_ID
+                    AND CAST(? AS UNSIGNED) BETWEEN matching.LOT_SIZE_FROM
+                                                AND matching.LOT_SIZE_TO
+                  ORDER BY matching.LOT_SIZE_FROM DESC
+                  LIMIT 1
+                )
+              WHERE pic.PRD_INSP_PLN_SYSID = ?
+                AND samp_lot.SAMPLE_SIZE IS NOT NULL`;
+
+            connection.query(
+              sampleSizeInsert,
+              [
+                PRODUCT_COLLECT_ID,
+                lotSize,
+                CREATE_BY,
+                CREATE_BY,
+                PRODUCT_ID,
+                lotSize,
+                PRD_INSP_PLN_SYSID,
+              ],
+              (sampleError) => {
+                if (sampleError) {
+                  connection.rollback(() => connection.end());
+                  console.error(
+                    "Error initializing collection sample sizes:",
+                    sampleError,
+                  );
+                  res.status(500).json({
+                    error: "Failed to initialize collection sample sizes.",
+                  });
+                  return;
+                }
+
+                connection.commit((commitError) => {
+                  if (commitError) {
+                    connection.rollback(() => connection.end());
+                    console.error("Failed to commit collection:", commitError);
+                    res.status(500).json({
+                      error: "Failed to create collection.",
+                    });
+                    return;
+                  }
+                  connection.end();
+                  res.json({
+                    success: true,
+                    record: {
+                      PRODUCT_COLLECT_ID,
+                      PRD_INSP_PLN_SYSID,
+                      PRODUCT_ID,
+                      PRODUCT_REV_LEVEL,
+                      PLAN_REV_LEVEL: resolvedPlanRevision,
+                      OPERATION_NO,
+                      COLLECTION_DATE,
+                      PO_NUMBER,
+                      LOT_NUMBER,
+                      LOT_SIZE,
+                      ASSIGNED_TO,
+                      DUE_DATE,
+                      ACCEPTED,
+                      REJECTED,
+                      NCM_ID,
+                      CREATE_BY,
+                      CREATE_DATE,
+                    },
+                  });
+                });
+              },
+            );
           });
-
-          connection.end();
         });
       };
 
@@ -338,7 +413,21 @@ router.get("/prod-plan-data/:collectId/details", (req, res) => {
                 pc.UPPER,
                 pc.UNITS,
                 pc.SIGNIFICAT_DIGITS,
+                COALESCE(
+                  NULLIF(pic.SAMP_PLAN_ID, ''),
+                  NULLIF(pic.SAMPLING_PLAN, ''),
+                  NULLIF(pc.SAMP_PLAN_ID, ''),
+                  NULLIF(pc.INSP_PLN_SAMP_PLAN, '')
+                ) AS SAMPLE_PLAN_ID,
                 pic.SAMPLE_SIZE AS PLANNED_SAMPLE_SIZE,
+                CASE
+                  WHEN samp_lot.SAMPLE_SIZE IS NOT NULL
+                    THEN LEAST(
+                      CAST(? AS UNSIGNED),
+                      CAST(samp_lot.SAMPLE_SIZE AS UNSIGNED)
+                    )
+                  ELSE NULL
+                END AS CALCULATED_SAMPLE_SIZE,
                 pic.DEVICE_ID AS PLANNED_DEVICE_ID,
                 result.SAMPLE_SIZE,
                 result.DEVICE_ID,
@@ -349,12 +438,29 @@ router.get("/prod-plan-data/:collectId/details", (req, res) => {
          LEFT JOIN PRODUCT_CHAR pc
            ON pc.PRODUCT_ID = ?
           AND pc.CHAR_NO = pic.CHAR_NUMBER
+         LEFT JOIN SAMPLING_PLAN sp
+           ON sp.SAMP_PLAN_ID = COALESCE(
+             NULLIF(pic.SAMP_PLAN_ID, ''),
+             NULLIF(pic.SAMPLING_PLAN, ''),
+             NULLIF(pc.SAMP_PLAN_ID, ''),
+             NULLIF(pc.INSP_PLN_SAMP_PLAN, '')
+           )
+         LEFT JOIN SAMP_SIZE_LOT samp_lot
+           ON samp_lot.SAMP_PLAN_ID = sp.SAMP_PLAN_ID
+          AND CAST(? AS UNSIGNED) BETWEEN samp_lot.LOT_SIZE_FROM
+                                      AND samp_lot.LOT_SIZE_TO
          LEFT JOIN PRODUCT_PLAN_DATA_CHAR result
            ON result.PRODUCT_COLLECT_ID = ?
           AND result.CHAR_NUMBER = pic.CHAR_NUMBER
          WHERE pic.PRD_INSP_PLN_SYSID = ?
          ORDER BY pic.CHAR_NUMBER`,
-        [header.PRODUCT_ID, collectId, header.PRD_INSP_PLN_SYSID],
+        [
+          header.LOT_SIZE,
+          header.PRODUCT_ID,
+          header.LOT_SIZE,
+          collectId,
+          header.PRD_INSP_PLN_SYSID,
+        ],
         (characteristicError, characteristics) => {
           connection.end();
           if (characteristicError) {

@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sampling Plan Maintenance</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/ncm-type-maint.css" />
+    <link rel="stylesheet" href="/css/sampling-plan-maint.css" />
+  </head>
+  <body>
+    <header id="header"></header>
+
+    <div class="page-header">
+      <h1>Sampling Plan Maintenance</h1>
+      <div class="toolbar">
+        <button class="btn-sm btn-add" id="btnAdd" type="button">+ Add</button>
+      </div>
+    </div>
+
+    <main>
+      <div class="content">
+        <div class="table-panel">
+          <div class="table-header">All Sampling Plans</div>
+          <div id="tableContainer" style="flex: 1; overflow: auto">
+            <div class="empty-message">Loading...</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <div class="modal-backdrop" id="backdrop"></div>
+    <div class="modal sampling-modal" id="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <span id="formTitle">Add Sampling Plan</span>
+        <button class="modal-close" id="closeModal" type="button">
+          &times;
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="errorMessage" class="alert alert-error"></div>
+        <div id="successMessage" class="alert alert-success"></div>
+
+        <form id="samplingPlanForm">
+          <div class="sampling-form-grid">
+            <fieldset class="span-3">
+              <legend>Plan Identification</legend>
+              <div class="sampling-form-grid">
+                <div class="form-group">
+                  <label for="SAMP_PLAN_ID">
+                    Sampling Plan ID <span class="required">*</span>
+                  </label>
+                  <input
+                    id="SAMP_PLAN_ID"
+                    name="SAMP_PLAN_ID"
+                    maxlength="16"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="NAME">Name</label>
+                  <input id="NAME" name="NAME" maxlength="40" />
+                </div>
+                <div class="form-group">
+                  <label for="SAMP_PLAN_TYPE">Plan Type</label>
+                  <input
+                    id="SAMP_PLAN_TYPE"
+                    name="SAMP_PLAN_TYPE"
+                    maxlength="16"
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="ENTITY_ID">Entity ID</label>
+                  <input id="ENTITY_ID" name="ENTITY_ID" maxlength="8" />
+                </div>
+                <div class="form-group">
+                  <label for="PASS_TO_SAMP_PLAN">Pass To Plan</label>
+                  <input
+                    id="PASS_TO_SAMP_PLAN"
+                    name="PASS_TO_SAMP_PLAN"
+                    maxlength="16"
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="FAIL_TO_SAMP_PLAN">Fail To Plan</label>
+                  <input
+                    id="FAIL_TO_SAMP_PLAN"
+                    name="FAIL_TO_SAMP_PLAN"
+                    maxlength="16"
+                  />
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>AQL</legend>
+              <div class="form-group">
+                <label for="AQL">AQL</label>
+                <input
+                  id="AQL"
+                  name="AQL"
+                  type="number"
+                  min="0"
+                  max="99999.999"
+                  step="0.001"
+                />
+              </div>
+              <div class="form-group">
+                <label for="AQL_TYPE">AQL Type</label>
+                <input id="AQL_TYPE" name="AQL_TYPE" maxlength="16" />
+              </div>
+              <div class="form-group">
+                <label for="AQL_LEVEL">AQL Level</label>
+                <input id="AQL_LEVEL" name="AQL_LEVEL" maxlength="16" />
+              </div>
+              <label class="checkbox-option">
+                <input id="AQL_OVERRIDE_C0" name="AQL_OVERRIDE_C0" type="checkbox" />
+                AQL override C0
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Required Passes</legend>
+              <div class="form-group">
+                <label for="REQ_PASS_NUM_LOTS">Lots</label>
+                <input
+                  id="REQ_PASS_NUM_LOTS"
+                  name="REQ_PASS_NUM_LOTS"
+                  type="number"
+                  min="0"
+                  max="99999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+              <div class="form-group">
+                <label for="REQ_PASS_NUM_PRODS">Products</label>
+                <input
+                  id="REQ_PASS_NUM_PRODS"
+                  name="REQ_PASS_NUM_PRODS"
+                  type="number"
+                  min="0"
+                  max="999999999999999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+              <div class="form-group">
+                <label for="REQ_PASS_NUM_DAYS">Days</label>
+                <input
+                  id="REQ_PASS_NUM_DAYS"
+                  name="REQ_PASS_NUM_DAYS"
+                  type="number"
+                  min="0"
+                  max="99999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Allowed Failures</legend>
+              <div class="form-group">
+                <label for="ALW_FAIL_NUM_LOTS">Lots</label>
+                <input
+                  id="ALW_FAIL_NUM_LOTS"
+                  name="ALW_FAIL_NUM_LOTS"
+                  type="number"
+                  min="0"
+                  max="99999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+              <div class="form-group">
+                <label for="ALW_FAIL_NUM_PRODS">Products</label>
+                <input
+                  id="ALW_FAIL_NUM_PRODS"
+                  name="ALW_FAIL_NUM_PRODS"
+                  type="number"
+                  min="0"
+                  max="999999999999999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+              <div class="form-group">
+                <label for="ALW_FAIL_NUM_DAYS">Days</label>
+                <input
+                  id="ALW_FAIL_NUM_DAYS"
+                  name="ALW_FAIL_NUM_DAYS"
+                  type="number"
+                  min="0"
+                  max="99999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Time and Sample Counts</legend>
+              <div class="form-group">
+                <label for="TIME_PERIOD_DAYS">Time Period (Days)</label>
+                <input
+                  id="TIME_PERIOD_DAYS"
+                  name="TIME_PERIOD_DAYS"
+                  type="number"
+                  min="0"
+                  max="99999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+              <div class="form-group">
+                <label for="NUM_LOTS_TO_CHECK">Lots to Check</label>
+                <input
+                  id="NUM_LOTS_TO_CHECK"
+                  name="NUM_LOTS_TO_CHECK"
+                  type="number"
+                  min="0"
+                  max="99999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+              <div class="form-group">
+                <label for="NUM_LOTS_TO_SKIP">Lots to Skip</label>
+                <input
+                  id="NUM_LOTS_TO_SKIP"
+                  name="NUM_LOTS_TO_SKIP"
+                  type="number"
+                  min="0"
+                  max="99999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+              <div class="form-group">
+                <label for="NUM_PRODS_TO_CHECK">Products to Check</label>
+                <input
+                  id="NUM_PRODS_TO_CHECK"
+                  name="NUM_PRODS_TO_CHECK"
+                  type="number"
+                  min="0"
+                  max="999999999999999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+              <div class="form-group">
+                <label for="NUM_PRODS_TO_SKIP">Products to Skip</label>
+                <input
+                  id="NUM_PRODS_TO_SKIP"
+                  name="NUM_PRODS_TO_SKIP"
+                  type="number"
+                  min="0"
+                  max="999999999999999"
+                  step="1"
+                  value="0"
+                />
+              </div>
+            </fieldset>
+
+            <fieldset class="span-2">
+              <legend>Rule Switches</legend>
+              <div class="checkbox-grid">
+                <label class="checkbox-option">
+                  <input id="MOVE_MODE_AUTO" name="MOVE_MODE_AUTO" type="checkbox" />
+                  Automatic move
+                </label>
+                <label class="checkbox-option">
+                  <input id="TIME_PERIOD_ON" name="TIME_PERIOD_ON" type="checkbox" />
+                  Use time period
+                </label>
+                <label class="checkbox-option">
+                  <input id="PASS_NUM_LOTS_ON" name="PASS_NUM_LOTS_ON" type="checkbox" />
+                  Pass: lot count
+                </label>
+                <label class="checkbox-option">
+                  <input
+                    id="PASS_NUM_PRODS_ON"
+                    name="PASS_NUM_PRODS_ON"
+                    type="checkbox"
+                  />
+                  Pass: product count
+                </label>
+                <label class="checkbox-option">
+                  <input
+                    id="PASS_NUM_DAYS_ON"
+                    name="PASS_NUM_DAYS_ON"
+                    type="checkbox"
+                  />
+                  Pass: day count
+                </label>
+                <label class="checkbox-option">
+                  <input id="FAIL_NUM_LOTS_ON" name="FAIL_NUM_LOTS_ON" type="checkbox" />
+                  Fail: lot count
+                </label>
+                <label class="checkbox-option">
+                  <input
+                    id="FAIL_NUM_PRODS_ON"
+                    name="FAIL_NUM_PRODS_ON"
+                    type="checkbox"
+                  />
+                  Fail: product count
+                </label>
+                <label class="checkbox-option">
+                  <input
+                    id="FAIL_NUM_DAYS_ON"
+                    name="FAIL_NUM_DAYS_ON"
+                    type="checkbox"
+                  />
+                  Fail: day count
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>User Defined</legend>
+              <div class="form-group">
+                <label for="USER_DEFINED_1">User Defined 1</label>
+                <input id="USER_DEFINED_1" name="USER_DEFINED_1" maxlength="16" />
+              </div>
+              <div class="form-group">
+                <label for="USER_DEFINED_2">User Defined 2</label>
+                <input id="USER_DEFINED_2" name="USER_DEFINED_2" maxlength="16" />
+              </div>
+              <div class="form-group">
+                <label for="USER_DEFINED_3">User Defined 3</label>
+                <input id="USER_DEFINED_3" name="USER_DEFINED_3" maxlength="16" />
+              </div>
+            </fieldset>
+
+            <fieldset class="span-2">
+              <legend>References</legend>
+              <div class="sampling-form-grid">
+                <div class="form-group">
+                  <label for="REFERENCE_1">Reference 1</label>
+                  <input id="REFERENCE_1" name="REFERENCE_1" maxlength="32" />
+                </div>
+                <div class="form-group">
+                  <label for="REFERENCE_2">Reference 2</label>
+                  <input id="REFERENCE_2" name="REFERENCE_2" maxlength="32" />
+                </div>
+                <div class="form-group">
+                  <label for="REFERENCE_3">Reference 3</label>
+                  <input id="REFERENCE_3" name="REFERENCE_3" maxlength="32" />
+                </div>
+                <div class="form-group">
+                  <label for="NUM_REFERENCE_1">Numeric Reference 1</label>
+                  <input
+                    id="NUM_REFERENCE_1"
+                    name="NUM_REFERENCE_1"
+                    type="number"
+                    step="0.0001"
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="NUM_REFERENCE_2">Numeric Reference 2</label>
+                  <input
+                    id="NUM_REFERENCE_2"
+                    name="NUM_REFERENCE_2"
+                    type="number"
+                    step="0.0001"
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="NUM_REFERENCE_3">Numeric Reference 3</label>
+                  <input
+                    id="NUM_REFERENCE_3"
+                    name="NUM_REFERENCE_3"
+                    type="number"
+                    step="0.0001"
+                  />
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="span-3" id="lotBracketSection">
+              <legend>Lot Size Brackets</legend>
+              <p id="lotBracketHelp" class="section-help">
+                Save the sampling plan before adding lot-size brackets. These
+                inclusive ranges determine collection sample sizes.
+              </p>
+              <div class="lot-bracket-editor" id="lotBracketEditor">
+                <div class="form-group">
+                  <label for="LOT_SIZE_FROM">Lot Size From</label>
+                  <input
+                    id="LOT_SIZE_FROM"
+                    type="number"
+                    min="0"
+                    max="9999999999"
+                    step="1"
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="LOT_SIZE_TO">Lot Size To</label>
+                  <input
+                    id="LOT_SIZE_TO"
+                    type="number"
+                    min="0"
+                    max="9999999999"
+                    step="1"
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="BRACKET_SAMPLE_SIZE">Sample Size</label>
+                  <input
+                    id="BRACKET_SAMPLE_SIZE"
+                    type="number"
+                    min="0"
+                    max="99999"
+                    step="1"
+                  />
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-primary lot-bracket-save"
+                  id="saveLotBracket"
+                >
+                  Add Bracket
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary lot-bracket-cancel"
+                  id="cancelLotBracket"
+                  style="display: none"
+                >
+                  Cancel Edit
+                </button>
+              </div>
+              <div id="lotBracketTable" class="lot-bracket-table">
+                <div class="empty-message">No lot-size brackets.</div>
+              </div>
+            </fieldset>
+          </div>
+
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="cancelButton">
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger"
+          id="deleteButton"
+          style="display: none"
+        >
+          Delete
+        </button>
+        <button
+          type="submit"
+          form="samplingPlanForm"
+          class="btn btn-primary"
+          id="saveButton"
+        >
+          Save
+        </button>
+      </div>
+    </div>
+
+    <footer id="footer"></footer>
+    <script type="module" src="/js/sampling-plan-maint.mjs"></script>
+  </body>
+</html>

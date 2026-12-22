@@ -1,0 +1,128 @@
+.sampling-modal {
+  max-width: 960px;
+}
+
+.sampling-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.sampling-form-grid fieldset {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.sampling-form-grid legend {
+  padding: 0 6px;
+  font-weight: 700;
+  color: #444;
+}
+
+.span-2 {
+  grid-column: span 2;
+}
+
+.span-3 {
+  grid-column: 1 / -1;
+}
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.checkbox-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.sampling-table {
+  min-width: 850px;
+}
+
+.section-help {
+  margin: 0 0 12px;
+  color: #666;
+  font-size: 12px;
+}
+
+.lot-bracket-editor {
+  display: none;
+  grid-template-columns: 1fr 1fr 1fr auto auto;
+  gap: 5px 8px;
+  align-items: end;
+  margin-bottom: 8px;
+}
+
+.lot-bracket-editor.open {
+  display: grid;
+}
+
+.lot-bracket-editor .form-group {
+  margin-bottom: 0;
+}
+
+.lot-bracket-editor .form-group label {
+  margin-bottom: 3px;
+  font-size: 10px;
+}
+
+.lot-bracket-editor .form-group input {
+  padding: 4px 6px;
+  height: 24px;
+}
+
+.lot-bracket-save,
+.lot-bracket-cancel {
+  height: 24px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.lot-bracket-table {
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid #ddd;
+}
+
+.lot-bracket-table table {
+  margin: 0;
+}
+
+.lot-bracket-table th,
+.lot-bracket-table td {
+  padding-top: 3px;
+  padding-bottom: 3px;
+  line-height: 1.2;
+}
+
+.lot-bracket-table .btn-sm {
+  padding: 3px 7px;
+  font-size: 10px;
+}
+
+.lot-bracket-table .empty-message {
+  padding: 26px;
+}
+
+@media (max-width: 800px) {
+  .sampling-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .span-2,
+  .span-3 {
+    grid-column: auto;
+  }
+
+  .lot-bracket-editor {
+    grid-template-columns: 1fr;
+  }
+}

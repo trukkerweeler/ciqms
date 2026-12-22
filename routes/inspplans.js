@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const mysql = require("mysql2");
+const DEFAULT_DIMENSIONAL_SAMPLING_PLAN = "Z14I65";
+const DEFAULT_DIMENSIONAL_TYPES = new Set(["LEN", "ID", "OD"]);
 
 // ==================================================
 // INSPECTION PLANS endpoints - 2-step workflow
@@ -131,12 +133,15 @@ router.get("/", (req, res) => {
         pic.INSP_PLAN_LEVEL,
         pic.DEVICE_ID,
         pic.SAMPLE_SIZE,
+        pic.SAMP_PLAN_ID,
+        pic.SAMPLING_PLAN,
         pip.PRODUCT_ID,
         pip.OPERATION_NO,
         pip.PRODUCT_REV_LEVEL,
         pip.PLAN_NAME,
         pip.PLAN_REV_LEVEL,
         pc.CHAR_NO,
+        pc.TYPE AS CHAR_TYPE,
         pc.NAME as CHAR_NAME
       FROM PRD_INSP_PLN_CHR pic
       JOIN PRODUCT_INSP_PLAN pip ON pic.PRD_INSP_PLN_SYSID = pip.PRD_INSP_PLN_SYSID
@@ -320,13 +325,31 @@ router.post("/", async (req, res) => {
             const insertQuery = `
             INSERT INTO PRD_INSP_PLN_CHR (
               PRD_INSP_PLN_SYSID,
-              CHAR_NUMBER
-            ) VALUES (?, ?)
+              CHAR_NUMBER,
+              SAMP_PLAN_ID
+            )
+            SELECT ?, pc.CHAR_NO,
+              CASE
+                WHEN NULLIF(TRIM(pc.SAMP_PLAN_ID), '') IS NOT NULL
+                  THEN UPPER(TRIM(pc.SAMP_PLAN_ID))
+                WHEN UPPER(TRIM(pc.TYPE)) IN (?, ?, ?)
+                  THEN ?
+                ELSE NULL
+              END
+            FROM PRODUCT_CHAR pc
+            WHERE pc.PRODUCT_ID = ?
+              AND pc.CHAR_NO = ?
           `;
 
             connection.query(
               insertQuery,
-              [PRD_INSP_PLN_SYSID, charNumber],
+              [
+                PRD_INSP_PLN_SYSID,
+                ...DEFAULT_DIMENSIONAL_TYPES,
+                DEFAULT_DIMENSIONAL_SAMPLING_PLAN,
+                PRODUCT_ID,
+                charNumber,
+              ],
               (err, result) => {
                 if (err) {
                   console.error("Insert error:", err);
@@ -348,6 +371,109 @@ router.post("/", async (req, res) => {
     console.error("Error:", err);
     res.status(500).json({ error: "Failed to create inspection plan" });
   }
+});
+
+router.put("/:sysId/:charNumber", (req, res) => {
+  const sysId = String(req.params.sysId || "").trim();
+  const charNumber = String(req.params.charNumber || "").trim();
+  const samplePlanId = String(req.body.SAMP_PLAN_ID || "")
+    .trim()
+    .toUpperCase();
+  const rawSampleSize = req.body.SAMPLE_SIZE;
+  const sampleSize =
+    rawSampleSize === "" ||
+    rawSampleSize === null ||
+    rawSampleSize === undefined
+      ? null
+      : Number(rawSampleSize);
+
+  if (!sysId || !charNumber) {
+    return res
+      .status(400)
+      .json({ error: "Plan ID and characteristic number are required." });
+  }
+  if (samplePlanId.length > 16) {
+    return res
+      .status(400)
+      .json({ error: "Sampling plan ID cannot exceed 16 characters." });
+  }
+  if (
+    sampleSize !== null &&
+    (!Number.isInteger(sampleSize) || sampleSize < 0 || sampleSize > 99999)
+  ) {
+    return res.status(400).json({
+      error: "Sample size must be a whole number from 0 to 99999.",
+    });
+  }
+
+  const connection = createDbConnection();
+  connection.connect((connectError) => {
+    if (connectError) {
+      console.error("DB Connection error:", connectError);
+      return res.status(500).json({ error: "Database connection failed." });
+    }
+
+    const validateAndUpdate = (validationError) => {
+      if (validationError) {
+        connection.end();
+        return res.status(validationError.status || 500).json({
+          error: validationError.message,
+        });
+      }
+
+      connection.query(
+        `UPDATE PRD_INSP_PLN_CHR
+         SET SAMP_PLAN_ID = ?, SAMPLING_PLAN = NULL, SAMPLE_SIZE = ?
+         WHERE PRD_INSP_PLN_SYSID = ? AND CHAR_NUMBER = ?`,
+        [samplePlanId || null, sampleSize, sysId, charNumber],
+        (updateError, result) => {
+          connection.end();
+          if (updateError) {
+            console.error("Failed to update inspection characteristic:", updateError);
+            return res.status(500).json({
+              error: "Failed to update inspection characteristic.",
+            });
+          }
+          if (result.affectedRows === 0) {
+            return res
+              .status(404)
+              .json({ error: "Inspection characteristic not found." });
+          }
+          res.json({ message: "Inspection characteristic updated successfully." });
+        },
+      );
+    };
+
+    if (!samplePlanId) {
+      validateAndUpdate();
+      return;
+    }
+
+    connection.query(
+      "SELECT 1 FROM SAMPLING_PLAN WHERE SAMP_PLAN_ID = ?",
+      [samplePlanId],
+      (planError, plans) => {
+        if (planError) {
+          validateAndUpdate(
+            Object.assign(new Error("Failed to validate sampling plan."), {
+              cause: planError,
+              status: 500,
+            }),
+          );
+          return;
+        }
+        if (plans.length === 0) {
+          validateAndUpdate(
+            Object.assign(new Error("Sampling plan not found."), {
+              status: 400,
+            }),
+          );
+          return;
+        }
+        validateAndUpdate();
+      },
+    );
+  });
 });
 
 // DELETE a specific characteristic from a plan
