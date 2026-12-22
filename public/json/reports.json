@@ -4,6 +4,21 @@
       "group": "Maintenance & Repairs",
       "items": [
         {
+          "h2": "Calibration Report",
+          "a": "Go to Calibration Report",
+          "html": "calibration-report.html"
+        },
+        {
+          "h2": "Completed Calibration Details",
+          "a": "Go to Completed Calibration Details",
+          "html": "calibration-completed-report.html"
+        },
+        {
+          "h2": "Overdue Calibration Details",
+          "a": "Go to Overdue Calibration Details",
+          "html": "calibration-overdue-report.html"
+        },
+        {
           "h2": "Preventive Maintenance",
           "a": "Go to Preventive Maintenance Report",
           "html": "report-pm.html"

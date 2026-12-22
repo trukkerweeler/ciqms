@@ -228,6 +228,33 @@ function isValidWorkOrder(value) {
   return /^\d{6}-\d{3}$/.test(String(value || "").trim());
 }
 
+function showWorkOrderPatternWarning(rawValue) {
+  const dialog = document.getElementById("workOrderPatternDialog");
+  const example = document.getElementById("workOrderPatternExample");
+  const message = document.getElementById("workOrderPatternMessage");
+  const entered = String(rawValue || "").trim();
+  const expected = "######-###";
+
+  message.textContent = "Characters that do not fit the pattern are highlighted:";
+  example.innerHTML = "";
+  const displayLength = Math.max(entered.length, expected.length);
+  for (let index = 0; index < displayLength; index += 1) {
+    const character = entered[index] || "·";
+    const span = document.createElement("span");
+    const expectedCharacter = expected[index] || "";
+    const valid =
+      Boolean(entered[index]) &&
+      (expectedCharacter === "#"
+        ? /\d/.test(character)
+        : character === expectedCharacter);
+    span.className = `work-order-pattern-character${valid ? "" : " invalid"}`;
+    span.textContent = character;
+    example.appendChild(span);
+  }
+
+  dialog.showModal();
+}
+
 async function populateUserDefaults() {
   // Technician is now chosen from the sidebar dropdown instead of login/computer.
   // const authUser = await getCurrentUser();
@@ -462,12 +489,11 @@ if (!form) {
       const values = Object.fromEntries(data.entries());
       if (!isValidWorkOrder(values.workOrder)) {
         const workOrderInput = document.getElementById("workOrder");
-        window.alert("Work Order must use the ######-### format.");
         workOrderInput?.focus();
         workOrderInput?.setCustomValidity(
           "Work Order must use the ######-### format.",
         );
-        workOrderInput?.reportValidity();
+        showWorkOrderPatternWarning(values.workOrder);
         return;
       }
       const [erpOperationCode = "", erpOperationSeq = ""] = String(
@@ -579,7 +605,7 @@ if (woLookupBtn) {
       workOrderInput?.setCustomValidity(
         "Work Order must use the ######-### format.",
       );
-      workOrderInput?.reportValidity();
+      showWorkOrderPatternWarning(raw);
       return;
     }
     woLookupBtn.disabled = true;
@@ -664,4 +690,13 @@ if (woLookupBtn) {
 
 document.getElementById("workOrder")?.addEventListener("input", (event) => {
   event.target.setCustomValidity("");
+});
+document.getElementById("workOrder")?.addEventListener("invalid", (event) => {
+  event.preventDefault();
+  showWorkOrderPatternWarning(event.target.value);
+});
+
+document.getElementById("workOrderPatternClose")?.addEventListener("click", () => {
+  document.getElementById("workOrderPatternDialog")?.close();
+  document.getElementById("workOrder")?.focus();
 });

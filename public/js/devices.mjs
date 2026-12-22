@@ -14,6 +14,42 @@ console.log(`Device URL: ${deviceUrl}`);
 
 let mainElement = document.getElementById("main");
 
+async function loadDeviceTypes() {
+  const select = document.getElementById("device-type");
+  if (!select) return;
+
+  select.disabled = true;
+  select.options[0].textContent = "Loading device types...";
+
+  try {
+    const response = await fetch(`${apiUrl}/device-type`);
+    if (!response.ok) {
+      throw new Error("Failed to load device types");
+    }
+
+    const types = await response.json();
+    select.innerHTML = '<option value="">Select device type</option>';
+    types.forEach((type) => {
+      const option = document.createElement("option");
+      option.value = type.DEVICE_TYPE;
+      option.textContent = type.DESCRIPTION
+        ? `${type.DEVICE_TYPE} - ${type.DESCRIPTION}`
+        : type.DEVICE_TYPE;
+      select.appendChild(option);
+    });
+    select.disabled = types.length === 0;
+    if (types.length === 0) {
+      select.options[0].textContent = "No device types available";
+    }
+  } catch (error) {
+    console.error("Error loading device types:", error);
+    select.innerHTML = '<option value="">Device types unavailable</option>';
+    select.disabled = true;
+  }
+}
+
+loadDeviceTypes();
+
 // Event listener for the "Add Device" button
 const addDeviceBtn = document.getElementById("btnAddDevice");
 if (!addDeviceBtn) {
@@ -27,14 +63,6 @@ if (!addDeviceBtn) {
       const purchaseDateField = document.getElementById("purchase-date");
       if (purchaseDateField && !purchaseDateField.value) {
         purchaseDateField.value = new Date().toISOString().slice(0, 10);
-      }
-
-      // Add input event listener to transform DEVICE_TYPE to uppercase as user types
-      const deviceTypeField = document.getElementById("device-type");
-      if (deviceTypeField) {
-        deviceTypeField.addEventListener("input", (e) => {
-          e.target.value = e.target.value.toUpperCase();
-        });
       }
 
       createDialog.showModal();
@@ -102,7 +130,7 @@ if (!addDeviceBtn) {
             },
             body: JSON.stringify(deviceData),
           })
-            .then((response) => {
+            .then(async (response) => {
               if (response.ok) {
                 createDialog.close();
                 // clear the deviceTable
@@ -115,7 +143,11 @@ if (!addDeviceBtn) {
                 // Refresh the records
                 getRecords(); // Refresh the records after adding a new device
               } else {
-                console.error("Error adding device:", response.statusText);
+                const error = await response.json().catch(() => null);
+                const message =
+                  error?.error || "Failed to add device record";
+                console.error(message);
+                alert(message);
               }
             })
             .catch((error) => {

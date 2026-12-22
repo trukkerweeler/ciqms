@@ -1,0 +1,277 @@
+.calibration-report {
+  width: min(1200px, calc(100% - 2rem));
+  margin: 1.5rem auto 3rem;
+}
+
+.report-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.summary-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-radius: 8px;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.summary-card span {
+  font-size: 1rem;
+}
+
+.summary-card strong {
+  font-size: 2rem;
+}
+
+.summary-card-completed {
+  background: #1976d2;
+}
+
+.summary-card-overdue {
+  background: #c62828;
+}
+
+.chart-panel,
+.table-container {
+  padding: 1.25rem;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.chart-container {
+  position: relative;
+  height: 420px;
+}
+
+.report-note {
+  margin: 1rem 0 0;
+  color: #555;
+  font-size: 0.9rem;
+}
+
+.table-container {
+  margin-top: 1.5rem;
+  overflow-x: auto;
+}
+
+.table-container table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table-container th,
+.table-container td {
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid #ddd;
+  text-align: right;
+}
+
+.table-container th:first-child,
+.table-container td:first-child {
+  text-align: left;
+}
+
+.table-container tbody tr:nth-child(even) {
+  background: #f6f8fa;
+}
+
+.report-error {
+  margin-top: 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid #ef9a9a;
+  border-radius: 4px;
+  background: #ffebee;
+  color: #b71c1c;
+}
+
+.detail-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.detail-toolbar input,
+.detail-toolbar button {
+  padding: 0.45rem 0.6rem;
+}
+
+.detail-toolbar button {
+  border: 1px solid #145a86;
+  border-radius: 4px;
+  background: #1976d2;
+  color: #fff;
+  cursor: pointer;
+}
+
+.detail-toolbar a {
+  margin-left: auto;
+}
+
+.detail-summary {
+  font-weight: 600;
+}
+
+.detail-table {
+  min-width: 900px;
+}
+
+.detail-table thead th {
+  background: #edf4fb;
+}
+
+.calibration-completed-detail .detail-table {
+  table-layout: fixed;
+  min-width: 1200px;
+}
+
+.calibration-completed-detail .detail-table th:nth-child(1),
+.calibration-completed-detail .detail-table td:nth-child(1) {
+  width: 10%;
+}
+
+.calibration-completed-detail .detail-table th:nth-child(2),
+.calibration-completed-detail .detail-table td:nth-child(2) {
+  width: 9%;
+}
+
+.calibration-completed-detail .detail-table th:nth-child(3),
+.calibration-completed-detail .detail-table td:nth-child(3) {
+  width: 25%;
+}
+
+.calibration-completed-detail .detail-table th:nth-child(4),
+.calibration-completed-detail .detail-table td:nth-child(4),
+.calibration-completed-detail .detail-table th:nth-child(5),
+.calibration-completed-detail .detail-table td:nth-child(5) {
+  width: 12%;
+}
+
+.calibration-completed-detail .detail-table th:nth-child(6),
+.calibration-completed-detail .detail-table td:nth-child(6) {
+  width: 10%;
+}
+
+.calibration-completed-detail .detail-table th:nth-child(7),
+.calibration-completed-detail .detail-table td:nth-child(7),
+.calibration-completed-detail .detail-table th:nth-child(8),
+.calibration-completed-detail .detail-table td:nth-child(8) {
+  width: 8%;
+}
+
+.calibration-completed-detail .detail-table th:nth-child(9),
+.calibration-completed-detail .detail-table td:nth-child(9) {
+  width: 6%;
+}
+
+.calibration-completed-detail .detail-table td {
+  overflow-wrap: anywhere;
+}
+
+.calibration-completed-detail .detail-table th,
+.calibration-completed-detail .detail-table td {
+  text-align: left;
+}
+
+.calibration-overdue-detail .detail-table {
+  table-layout: fixed;
+  min-width: 1100px;
+}
+
+.calibration-overdue-detail .detail-table th:nth-child(1),
+.calibration-overdue-detail .detail-table td:nth-child(1) {
+  width: 8%;
+}
+
+.calibration-overdue-detail .detail-table th:nth-child(2),
+.calibration-overdue-detail .detail-table td:nth-child(2) {
+  width: 25%;
+}
+
+.calibration-overdue-detail .detail-table th:nth-child(3),
+.calibration-overdue-detail .detail-table td:nth-child(3) {
+  width: 9%;
+}
+
+.calibration-overdue-detail .detail-table th:nth-child(4),
+.calibration-overdue-detail .detail-table td:nth-child(4) {
+  width: 20%;
+}
+
+.calibration-overdue-detail .detail-table th:nth-child(5),
+.calibration-overdue-detail .detail-table td:nth-child(5) {
+  width: 10%;
+}
+
+.calibration-overdue-detail .detail-table th:nth-child(6),
+.calibration-overdue-detail .detail-table td:nth-child(6) {
+  width: 8%;
+}
+
+.calibration-overdue-detail .detail-table th:nth-child(7),
+.calibration-overdue-detail .detail-table td:nth-child(7) {
+  width: 12%;
+}
+
+.calibration-overdue-detail .detail-table th:nth-child(8),
+.calibration-overdue-detail .detail-table td:nth-child(8) {
+  width: 8%;
+}
+
+.calibration-overdue-detail .detail-table td {
+  overflow-wrap: anywhere;
+}
+
+.calibration-overdue-detail .detail-table th:nth-child(2),
+.calibration-overdue-detail .detail-table td:nth-child(2),
+.calibration-overdue-detail .detail-table th:nth-child(3),
+.calibration-overdue-detail .detail-table td:nth-child(3),
+.calibration-overdue-detail .detail-table th:nth-child(4),
+.calibration-overdue-detail .detail-table td:nth-child(4),
+.calibration-overdue-detail .detail-table th:nth-child(5),
+.calibration-overdue-detail .detail-table td:nth-child(5),
+.calibration-overdue-detail .detail-table th:nth-child(7),
+.calibration-overdue-detail .detail-table td:nth-child(7),
+.calibration-overdue-detail .detail-table th:nth-child(8),
+.calibration-overdue-detail .detail-table td:nth-child(8) {
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .recordsaddrecordheading h1 {
+    grid-column: 1 / -1;
+    width: max-content;
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+
+  .recordsaddrecordheading {
+    overflow-x: auto;
+  }
+
+  .report-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .chart-container {
+    height: 340px;
+  }
+
+  .detail-toolbar a {
+    width: 100%;
+    margin-left: 0;
+  }
+}

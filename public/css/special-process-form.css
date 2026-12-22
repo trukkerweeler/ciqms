@@ -261,6 +261,52 @@ textarea {
   animation: save-splash-in 0.2s ease-out;
 }
 
+.work-order-pattern-dialog {
+  max-width: 420px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 18px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.work-order-pattern-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.work-order-pattern-dialog h2 {
+  margin: 0 0 10px;
+  color: #991b1b;
+}
+
+.work-order-pattern-example {
+  display: flex;
+  min-height: 38px;
+  margin: 12px 0 16px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+  font-family: monospace;
+  font-size: 20px;
+  overflow-x: auto;
+}
+
+.work-order-pattern-character {
+  color: #166534;
+}
+
+.work-order-pattern-character.invalid {
+  color: #b91c1c;
+  background: #fee2e2;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.work-order-pattern-dialog .dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .save-splash-hide {
   opacity: 0;
   transform: translateY(-8px);

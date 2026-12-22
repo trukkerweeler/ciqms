@@ -128,6 +128,21 @@
         </div> -->
       </section>
     </main>
+    <dialog id="workOrderPatternDialog" class="work-order-pattern-dialog">
+      <h2>Invalid Work Order</h2>
+      <p>Expected pattern: <strong>######-###</strong></p>
+      <p id="workOrderPatternMessage"></p>
+      <div
+        id="workOrderPatternExample"
+        class="work-order-pattern-example"
+        aria-label="Entered work order with invalid characters highlighted"
+      ></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="workOrderPatternClose">
+          Fix Work Order
+        </button>
+      </div>
+    </dialog>
     <script type="module" src="js/special-process-form.mjs"></script>
   </body>
 </html>

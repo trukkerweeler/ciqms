@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Twelve-month completed and overdue calibration report"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Abel&family=Tapestry&display=swap"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/calibration-report.css" />
+    <link rel="icon" href="images/ci-logo.png" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <title>Calibration Report</title>
+  </head>
+  <body>
+    <header id="header"></header>
+    <main id="main">
+      <div class="recordsaddrecordheading">
+        <h1>Calibration Report</h1>
+      </div>
+
+      <section class="calibration-report">
+        <div class="report-summary" aria-label="Calibration summary">
+          <article class="summary-card summary-card-completed">
+            <span>Completed in 12 months</span>
+            <strong id="completedTotal">--</strong>
+          </article>
+          <article class="summary-card summary-card-overdue">
+            <span id="overdueSummaryLabel">Overdue at latest snapshot</span>
+            <strong id="overdueTotal">--</strong>
+          </article>
+        </div>
+
+        <div class="chart-panel">
+          <div class="chart-container">
+            <canvas id="calibrationChart"></canvas>
+          </div>
+          <p class="report-note">
+            Completed calibrations are counted by record creation date.
+            Each overdue count includes all active devices whose next
+            calibration date was before the first day of that month, using
+            the latest calibration record available at that snapshot. A
+            subsequent calibration supersedes the expired record. Disposed
+            devices and devices in the LOCKUP location are excluded.
+          </p>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Month</th>
+                <th scope="col">Completed</th>
+                <th scope="col">Overdue</th>
+              </tr>
+            </thead>
+            <tbody id="calibrationReportBody">
+              <tr>
+                <td colspan="3">Loading report...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p id="reportError" class="report-error" role="alert" hidden></p>
+      </section>
+    </main>
+    <footer id="footer"></footer>
+    <script type="module" src="/js/calibration-report.mjs"></script>
+  </body>
+</html>

@@ -103,6 +103,243 @@ router.get("/", async (_, res) => {
 });
 
 // ==================================================
+// Get completed and overdue calibration counts for the last 12 months
+router.get("/report-12months", async (_, res) => {
+  try {
+    const connection = mysql.createConnection({
+      host: process.env.DB_HOST,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASS,
+      port: 3306,
+      database: "quality",
+    });
+
+    const query = `
+      WITH RECURSIVE report_months AS (
+        SELECT DATE_FORMAT(CURDATE(), '%Y-%m-01') AS month_start
+        UNION ALL
+        SELECT DATE_SUB(month_start, INTERVAL 1 MONTH)
+        FROM report_months
+        WHERE month_start > DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01')
+      ),
+      device_snapshots AS (
+        SELECT
+          rm.month_start,
+          d.DEVICE_ID,
+          d.NEXT_DATE AS device_next_date,
+          c.CALIBRATION_ID,
+          c.CALIBRATE_DATE AS calibration_due_date,
+          ROW_NUMBER() OVER (
+            PARTITION BY rm.month_start, d.DEVICE_ID
+            ORDER BY c.CREATE_DATE DESC, c.CALIBRATION_ID DESC
+          ) AS snapshot_rank
+        FROM report_months rm
+        CROSS JOIN DEVICES d
+        LEFT JOIN CALIBRATIONS c
+          ON c.DEVICE_ID = d.DEVICE_ID
+          AND c.CREATE_DATE < rm.month_start
+        WHERE COALESCE(d.STATUS, '') <> 'D'
+          AND UPPER(TRIM(COALESCE(d.MAJOR_LOCATION, ''))) <> 'LOCKUP'
+      )
+      SELECT
+        DATE_FORMAT(rm.month_start, '%Y-%m') AS month_key,
+        DATE_FORMAT(rm.month_start, '%b %Y') AS month_label,
+        (
+          SELECT COUNT(*)
+          FROM CALIBRATIONS c
+          INNER JOIN DEVICES d ON d.DEVICE_ID = c.DEVICE_ID
+          WHERE COALESCE(d.STATUS, '') <> 'D'
+            AND UPPER(TRIM(COALESCE(d.MAJOR_LOCATION, ''))) <> 'LOCKUP'
+            AND c.CREATE_DATE >= rm.month_start
+            AND c.CREATE_DATE < DATE_ADD(rm.month_start, INTERVAL 1 MONTH)
+        ) AS completed,
+        (
+          SELECT COUNT(*)
+          FROM device_snapshots ds
+          WHERE ds.month_start = rm.month_start
+            AND ds.snapshot_rank = 1
+            AND CASE
+              WHEN ds.CALIBRATION_ID IS NOT NULL
+                THEN ds.calibration_due_date
+              ELSE ds.device_next_date
+            END IS NOT NULL
+            AND YEAR(
+              CASE
+                WHEN ds.CALIBRATION_ID IS NOT NULL
+                  THEN ds.calibration_due_date
+                ELSE ds.device_next_date
+              END
+            ) > 0
+            AND CASE
+              WHEN ds.CALIBRATION_ID IS NOT NULL
+                THEN ds.calibration_due_date
+              ELSE ds.device_next_date
+            END < rm.month_start
+        ) AS overdue
+      FROM report_months rm
+      ORDER BY rm.month_start
+    `;
+
+    connection.query(query, (err, rows) => {
+      connection.end();
+
+      if (err) {
+        console.error(
+          "Failed to query the 12-month calibration report: " + err,
+        );
+        res.sendStatus(500);
+        return;
+      }
+
+      res.json({
+        labels: rows.map((row) => row.month_label),
+        months: rows.map((row) => row.month_key),
+        completed: rows.map((row) => Number(row.completed)),
+        overdue: rows.map((row) => Number(row.overdue)),
+      });
+    });
+  } catch (err) {
+    console.error("Error connecting to DB for calibration report: ", err);
+    res.sendStatus(500);
+  }
+});
+
+// ==================================================
+// Get records behind the completed and overdue report trend lines
+router.get("/report-details/:reportType", async (req, res) => {
+  const { reportType } = req.params;
+  const { month } = req.query;
+
+  if (!["completed", "overdue"].includes(reportType)) {
+    res.status(400).json({ error: "Invalid calibration report type." });
+    return;
+  }
+
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month || "")) {
+    res.status(400).json({ error: "A month in YYYY-MM format is required." });
+    return;
+  }
+
+  const monthStart = `${month}-01`;
+  const completedQuery = `
+    SELECT
+      c.CALIBRATION_ID,
+      c.DEVICE_ID,
+      c.CREATE_DATE AS COMPLETED_DATE,
+      c.CALIBRATE_DATE AS NEXT_DUE,
+      c.CALIBRATED_BY,
+      c.SUPPLIER_ID,
+      c.EMPLOYEE_ID,
+      c.RESULT,
+      d.NAME AS DEVICE_NAME
+    FROM CALIBRATIONS c
+    INNER JOIN DEVICES d ON d.DEVICE_ID = c.DEVICE_ID
+    WHERE COALESCE(d.STATUS, '') <> 'D'
+      AND UPPER(TRIM(COALESCE(d.MAJOR_LOCATION, ''))) <> 'LOCKUP'
+      AND c.CREATE_DATE >= ?
+      AND c.CREATE_DATE < DATE_ADD(?, INTERVAL 1 MONTH)
+    ORDER BY c.CREATE_DATE DESC, c.CALIBRATION_ID DESC
+  `;
+  const overdueQuery = `
+    WITH device_snapshots AS (
+      SELECT
+        d.DEVICE_ID,
+        d.NAME AS DEVICE_NAME,
+        d.DEVICE_TYPE,
+        d.MODEL,
+        d.MAJOR_LOCATION,
+        d.MINOR_LOCATION,
+        d.NEXT_DATE AS DEVICE_NEXT_DATE,
+        c.CALIBRATION_ID,
+        c.CALIBRATE_DATE AS CALIBRATION_DUE_DATE,
+        ROW_NUMBER() OVER (
+          PARTITION BY d.DEVICE_ID
+          ORDER BY c.CREATE_DATE DESC, c.CALIBRATION_ID DESC
+        ) AS snapshot_rank
+      FROM DEVICES d
+      LEFT JOIN CALIBRATIONS c
+        ON c.DEVICE_ID = d.DEVICE_ID
+        AND c.CREATE_DATE < ?
+      WHERE COALESCE(d.STATUS, '') <> 'D'
+        AND UPPER(TRIM(COALESCE(d.MAJOR_LOCATION, ''))) <> 'LOCKUP'
+    )
+    SELECT
+      ds.DEVICE_ID,
+      ds.DEVICE_NAME,
+      ds.DEVICE_TYPE,
+      ds.MODEL,
+      ds.MAJOR_LOCATION,
+      ds.MINOR_LOCATION,
+      CASE
+        WHEN ds.CALIBRATION_ID IS NOT NULL
+          THEN ds.CALIBRATION_DUE_DATE
+        ELSE ds.DEVICE_NEXT_DATE
+      END AS NEXT_DUE,
+      DATEDIFF(
+        ?,
+        CASE
+          WHEN ds.CALIBRATION_ID IS NOT NULL
+            THEN ds.CALIBRATION_DUE_DATE
+          ELSE ds.DEVICE_NEXT_DATE
+        END
+      ) AS DAYS_OVERDUE
+    FROM device_snapshots ds
+    WHERE ds.snapshot_rank = 1
+      AND CASE
+        WHEN ds.CALIBRATION_ID IS NOT NULL
+          THEN ds.CALIBRATION_DUE_DATE
+        ELSE ds.DEVICE_NEXT_DATE
+      END IS NOT NULL
+      AND YEAR(
+        CASE
+          WHEN ds.CALIBRATION_ID IS NOT NULL
+            THEN ds.CALIBRATION_DUE_DATE
+          ELSE ds.DEVICE_NEXT_DATE
+        END
+      ) > 0
+      AND CASE
+        WHEN ds.CALIBRATION_ID IS NOT NULL
+          THEN ds.CALIBRATION_DUE_DATE
+        ELSE ds.DEVICE_NEXT_DATE
+      END < ?
+    ORDER BY NEXT_DUE, ds.DEVICE_ID
+  `;
+
+  try {
+    const connection = mysql.createConnection({
+      host: process.env.DB_HOST,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASS,
+      port: 3306,
+      database: "quality",
+    });
+    const query =
+      reportType === "completed" ? completedQuery : overdueQuery;
+    const params =
+      reportType === "completed"
+        ? [monthStart, monthStart]
+        : [monthStart, monthStart, monthStart];
+
+    connection.query(query, params, (err, rows) => {
+      connection.end();
+
+      if (err) {
+        console.error(
+          `Failed to query calibration ${reportType} report details: ${err}`,
+        );
+        res.sendStatus(500);
+        return;
+      }
+
+      res.json(rows);
+    });
+  } catch (err) {
+    console.error("Error connecting to DB for calibration details:", err);
+    res.sendStatus(500);
+  }
+});
+
+// ==================================================
 // Get records by ID
 router.get("/:id", async (req, res) => {
   const id = req.params.id;

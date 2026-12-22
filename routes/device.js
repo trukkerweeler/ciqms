@@ -5,6 +5,35 @@ const fs = require("fs");
 const path = require("path");
 // update for updating
 
+function validateDeviceType(connection, deviceType, callback) {
+  if (!deviceType) {
+    callback(null);
+    return;
+  }
+
+  connection.query(
+    "SELECT DEVICE_TYPE FROM DEVICE_TYPE WHERE DEVICE_TYPE = ?",
+    [deviceType],
+    (err, rows) => {
+      if (err) {
+        callback(err);
+        return;
+      }
+
+      if (rows.length === 0) {
+        const validationError = new Error(
+          "DEVICE_TYPE must be selected from the available values",
+        );
+        validationError.code = "INVALID_DEVICE_TYPE";
+        callback(validationError);
+        return;
+      }
+
+      callback(null);
+    },
+  );
+}
+
 // ==================================================
 // Set next due for device
 router.post("/nextdue", async (req, res) => {
@@ -149,76 +178,90 @@ router.post("/create", async (req, res) => {
         return;
       }
 
-      const query = `INSERT INTO DEVICES (DEVICE_ID, NAME, STATUS, DEVICE_TYPE, MANUFACTURER_NAME, MODEL, SERIAL_NUMBER, MAJOR_LOCATION, MINOR_LOCATION, PURCHASE_DATE, NEXT_DATE, CREATE_BY, CREATE_DATE, PURCHASE_PRICE) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+      const deviceType = String(req.body.DEVICE_TYPE || "")
+        .trim()
+        .toUpperCase();
 
-      const values = [
-        req.body.DEVICE_ID,
-        req.body.NAME,
-        req.body.STATUS,
-        req.body.DEVICE_TYPE,
-        req.body.MANUFACTURER_NAME,
-        req.body.MODEL,
-        req.body.SERIAL_NUMBER,
-        req.body.MAJOR_LOCATION,
-        req.body.MINOR_LOCATION,
-        req.body.PURCHASE_DATE,
-        req.body.NEXT_DATE,
-        req.body.CREATE_BY,
-        req.body.CREATE_DATE,
-        req.body.PURCHASE_PRICE,
-      ];
-
-      connection.query(query, values, (err) => {
-        if (err) {
-          console.error("Failed to insert device: " + err);
-          res.sendStatus(500);
+      validateDeviceType(connection, deviceType, (validationError) => {
+        if (validationError) {
           connection.end();
-          return;
+          if (validationError.code === "INVALID_DEVICE_TYPE") {
+            return res.status(400).json({ error: validationError.message });
+          }
+          console.error("Failed to validate device type: " + validationError);
+          return res.sendStatus(500);
         }
 
-        // After successful device creation, check/create calibration folder
-        const deviceId = req.body.DEVICE_ID;
-        const calibrationBasePath =
-          "K:\\Quality - Records\\7150 - Calibration\\Calibration";
+        const query = `INSERT INTO DEVICES (DEVICE_ID, NAME, STATUS, DEVICE_TYPE, MANUFACTURER_NAME, MODEL, SERIAL_NUMBER, MAJOR_LOCATION, MINOR_LOCATION, PURCHASE_DATE, NEXT_DATE, CREATE_BY, CREATE_DATE, PURCHASE_PRICE) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+        const values = [
+          req.body.DEVICE_ID,
+          req.body.NAME,
+          req.body.STATUS,
+          deviceType || null,
+          req.body.MANUFACTURER_NAME,
+          req.body.MODEL,
+          req.body.SERIAL_NUMBER,
+          req.body.MAJOR_LOCATION,
+          req.body.MINOR_LOCATION,
+          req.body.PURCHASE_DATE,
+          req.body.NEXT_DATE,
+          req.body.CREATE_BY,
+          req.body.CREATE_DATE,
+          req.body.PURCHASE_PRICE,
+        ];
 
-        try {
-          // Check if the base calibration directory exists
-          if (fs.existsSync(calibrationBasePath)) {
-            // Read all folders in the calibration directory
-            const folders = fs
-              .readdirSync(calibrationBasePath, { withFileTypes: true })
-              .filter((dirent) => dirent.isDirectory())
-              .map((dirent) => dirent.name);
+        connection.query(query, values, (err) => {
+          if (err) {
+            console.error("Failed to insert device: " + err);
+            res.sendStatus(500);
+            connection.end();
+            return;
+          }
 
-            // Check if any folder starts with the DEVICE_ID
-            const existingFolder = folders.find((folder) =>
-              folder.startsWith(deviceId),
-            );
+          // After successful device creation, check/create calibration folder
+          const deviceId = req.body.DEVICE_ID;
+          const calibrationBasePath =
+            "K:\\Quality - Records\\7150 - Calibration\\Calibration";
 
-            if (!existingFolder) {
-              // Create new folder with DEVICE_ID name
-              const newFolderPath = path.join(calibrationBasePath, deviceId);
-              fs.mkdirSync(newFolderPath, { recursive: true });
-              console.log(`Created calibration folder: ${newFolderPath}`);
+          try {
+            // Check if the base calibration directory exists
+            if (fs.existsSync(calibrationBasePath)) {
+              // Read all folders in the calibration directory
+              const folders = fs
+                .readdirSync(calibrationBasePath, { withFileTypes: true })
+                .filter((dirent) => dirent.isDirectory())
+                .map((dirent) => dirent.name);
+
+              // Check if any folder starts with the DEVICE_ID
+              const existingFolder = folders.find((folder) =>
+                folder.startsWith(deviceId),
+              );
+
+              if (!existingFolder) {
+                // Create new folder with DEVICE_ID name
+                const newFolderPath = path.join(calibrationBasePath, deviceId);
+                fs.mkdirSync(newFolderPath, { recursive: true });
+                console.log(`Created calibration folder: ${newFolderPath}`);
+              } else {
+                console.log(
+                  `Calibration folder already exists: ${existingFolder}`,
+                );
+              }
             } else {
-              console.log(
-                `Calibration folder already exists: ${existingFolder}`,
+              console.warn(
+                `Calibration base directory does not exist: ${calibrationBasePath}`,
               );
             }
-          } else {
-            console.warn(
-              `Calibration base directory does not exist: ${calibrationBasePath}`,
+          } catch (folderError) {
+            console.error(
+              "Error checking/creating calibration folder: " + folderError,
             );
+            // Don't fail the device creation if folder operations fail
           }
-        } catch (folderError) {
-          console.error(
-            "Error checking/creating calibration folder: " + folderError,
-          );
-          // Don't fail the device creation if folder operations fail
-        }
 
-        res.json({ message: "Record created successfully" });
-        connection.end();
+          res.json({ message: "Record created successfully" });
+          connection.end();
+        });
       });
     });
   } catch (err) {

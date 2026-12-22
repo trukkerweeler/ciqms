@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Monthly overdue calibration detail report" />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/calibration-report.css" />
+    <link rel="icon" href="images/ci-logo.png" />
+    <title>Overdue Calibration Details</title>
+  </head>
+  <body
+    data-calibration-detail="overdue"
+    class="calibration-overdue-detail"
+  >
+    <header id="header"></header>
+    <main id="main">
+      <div class="recordsaddrecordheading">
+        <h1>Overdue Calibration Details</h1>
+      </div>
+      <section class="calibration-report">
+        <div class="detail-toolbar">
+          <label for="reportMonth">Month</label>
+          <input type="month" id="reportMonth" />
+          <button type="button" id="loadReport">Load report</button>
+          <a href="/calibration-report.html">View trend report</a>
+        </div>
+        <p id="detailSummary" class="detail-summary">Loading report...</p>
+        <div class="table-container">
+          <table class="detail-table">
+            <thead>
+              <tr id="detailHeader"></tr>
+            </thead>
+            <tbody id="detailBody">
+              <tr>
+                <td>Loading overdue calibrations...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p id="reportError" class="report-error" role="alert" hidden></p>
+      </section>
+    </main>
+    <footer id="footer"></footer>
+    <script type="module" src="/js/calibration-detail-report.mjs"></script>
+  </body>
+</html>
