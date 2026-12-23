@@ -8,6 +8,7 @@ const url = `${apiUrl}/device-type`;
 let isEditMode = false;
 let originalDeviceType = null;
 let allTypes = [];
+let successToastTimer = null;
 
 function showError(message) {
   const errorDiv = document.getElementById("errorMessage");
@@ -21,14 +22,19 @@ function showError(message) {
 }
 
 function showSuccess(message) {
-  const successDiv = document.getElementById("successMessage");
-  successDiv.textContent = message;
-  successDiv.classList.add("show");
+  const toast = document.getElementById("successToast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  document.getElementById("successMessage").classList.remove("show");
   document.getElementById("errorMessage").classList.remove("show");
 
-  if (!document.getElementById("modal").classList.contains("open")) {
-    window.alert(message);
+  if (successToastTimer) {
+    clearTimeout(successToastTimer);
   }
+  successToastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+    successToastTimer = null;
+  }, 2000);
 }
 
 function hideMessages() {

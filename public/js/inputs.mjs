@@ -27,6 +27,7 @@ document.addEventListener("DOMContentLoaded", async function () {
   setupEventListeners();
   setupMRFlagVisibility();
   await loadInputTypeOptions();
+  await loadInputSubjectOptions();
   await loadPeopleOptions();
   await loadProjectOptions();
   await loadInputData();
@@ -132,6 +133,42 @@ function setupEventListeners() {
         }
       }
     });
+  }
+}
+
+async function loadInputSubjectOptions() {
+  try {
+    const subjectSelect = document.getElementById("SUBJECT");
+    if (!subjectSelect) return;
+
+    const response = await fetch(`${apiUrl}/input-subject`);
+    if (!response.ok) {
+      throw new Error(`Failed to load input subjects (${response.status})`);
+    }
+
+    const subjects = await response.json();
+    const placeholderOption = subjectSelect.querySelector('option[value=""]');
+    subjectSelect.innerHTML = "";
+
+    if (placeholderOption) {
+      subjectSelect.appendChild(placeholderOption);
+    } else {
+      const defaultOption = document.createElement("option");
+      defaultOption.value = "";
+      defaultOption.textContent = "-- Select Subject --";
+      subjectSelect.appendChild(defaultOption);
+    }
+
+    subjects.forEach((subject) => {
+      const option = document.createElement("option");
+      option.value = subject.SUBJECT;
+      option.textContent = `${subject.SUBJECT}${
+        subject.DESCRIPTION ? " - " + subject.DESCRIPTION : ""
+      }`;
+      subjectSelect.appendChild(option);
+    });
+  } catch (error) {
+    console.error("Error loading input subjects:", error);
   }
 }
 
