@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Global database operations completed on a selected date."
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Abel&family=Tapestry&display=swap"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/global-operations.css" />
+    <link rel="icon" href="images/ci-logo.png" />
+    <title>Global Operations</title>
+  </head>
+  <body>
+    <header id="header"></header>
+
+    <main id="main" class="global-operations-main">
+      <section class="global-operations-panel">
+        <div>
+          <h1>Global Operations</h1>
+          <p>Operations completed in the live Global database.</p>
+        </div>
+
+        <form id="operations-form" class="global-operations-form">
+          <label for="operations-date">Completed date</label>
+          <input id="operations-date" name="date" type="date" required />
+          <button type="submit">Load Operations</button>
+        </form>
+      </section>
+
+      <div
+        id="operations-status"
+        class="global-operations-status"
+        role="status"
+        aria-live="polite"
+      ></div>
+
+      <section class="global-operations-results">
+        <div class="global-operations-summary">
+          <h2 id="operations-heading">Operations</h2>
+          <span id="operations-count"></span>
+        </div>
+        <div class="global-operations-table-wrap">
+          <table id="operations-table">
+            <thead>
+              <tr>
+                <th>Job</th>
+                <th>Suffix</th>
+                <th>Seq</th>
+                <th>Operation</th>
+                <th>Description</th>
+                <th>Person</th>
+                <th>Part</th>
+                <th>Router</th>
+                <th>Units Open</th>
+                <th>Units Complete</th>
+                <th>Units Scrap</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="operations-body"></tbody>
+          </table>
+        </div>
+        <p id="operations-empty" class="global-operations-empty" hidden>
+          No operations were completed on this date.
+        </p>
+      </section>
+    </main>
+
+    <footer id="footer"></footer>
+    <script type="module" src="/js/global-operations.mjs"></script>
+  </body>
+</html>

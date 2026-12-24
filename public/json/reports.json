@@ -184,6 +184,11 @@
           "html": "shop-reminders-op.html"
         },
         {
+          "h2": "Global Operations (Daily)",
+          "a": "Go to Daily Global Operations",
+          "html": "global-operations.html"
+        },
+        {
           "h2": "Chemical Tank Trends",
           "a": "Go to Chemical Tank Trend Reports",
           "html": "reports-chem.html"

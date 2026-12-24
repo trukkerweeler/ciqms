@@ -57,6 +57,12 @@ const clearElement = (element) => {
   }
 };
 
+const setChecklistRowCompletedState = (row) => {
+  const obsContent = row.querySelector(".obs-content");
+  const isCompleted = Boolean(obsContent?.textContent?.trim());
+  row.classList.toggle("row-completed", isCompleted);
+};
+
 /**
  * Update summary span with question counts
  */
@@ -335,7 +341,9 @@ function renderChecklistItems(
   updateCloseButtonState(btnClose, unansweredQuestions, isAuditClosed);
 
   records.forEach((record) => {
-    const rowdiv = createElement("div", { classes: ["rowdiv"] });
+    const rowdiv = createElement("div", {
+      classes: ["rowdiv"],
+    });
 
     for (const [key, value] of Object.entries(record)) {
       if (!checklistFields.includes(key)) continue;
@@ -418,6 +426,7 @@ function renderChecklistItems(
       }
     }
 
+    setChecklistRowCompletedState(rowdiv);
     container.appendChild(rowdiv);
   });
 }
@@ -737,7 +746,12 @@ function setupObservationListener(
             const obsContent = btn.parentElement?.querySelector(".obs-content");
             if (obsContent) {
               obsContent.textContent = newObservation;
-              obsContent.classList.remove("obs-empty");
+              obsContent.classList.toggle(
+                "obs-empty",
+                newObservation.trim() === "",
+              );
+              const row = btn.closest(".rowdiv");
+              if (row) setChecklistRowCompletedState(row);
             }
           }
         });

@@ -485,6 +485,25 @@ h1 {
   background-color: var(--secondary-color);
 }
 
+.rowdiv.row-completed {
+  background-color: #e2e5e8;
+  color: #5f6368;
+  box-shadow: none;
+}
+
+.rowdiv.row-completed .question,
+.rowdiv.row-completed .observations {
+  border-color: #8a8f95;
+}
+
+.rowdiv.row-completed .observation-score {
+  color: #4f6657;
+}
+
+.rowdiv.row-completed .btnEditObs {
+  opacity: 0.8;
+}
+
 .checklist {
   display: block;
 }
